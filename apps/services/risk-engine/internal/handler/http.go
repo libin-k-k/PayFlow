@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/payflow/risk-engine/internal/scoring"
 )
 
 type HealthResponse struct {
@@ -12,39 +14,50 @@ type HealthResponse struct {
 	Timestamp string `json:"timestamp"`
 }
 
-type RiskEvaluationRequest struct {
-	MerchantID  string `json:"merchant_id"`
-	AmountMinor int64  `json:"amount_minor"`
-	Currency    string `json:"currency"`
-	IPAddress   string `json:"ip_address"`
-}
-
-type RiskEvaluationResponse struct {
-	Decision string  `json:"decision"`
-	Score    float64 `json:"score"`
-}
-
 func NewHTTPHandler() http.Handler {
+	return NewHTTPHandlerWithEvaluator(scoring.NewEvaluator())
+}
+
+func NewHTTPHandlerWithEvaluator(evaluator *scoring.Evaluator) http.Handler {
 	mux := http.NewServeMux()
+
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(HealthResponse{
+		writeJSON(w, http.StatusOK, HealthResponse{
 			Service:   "risk-engine",
 			Status:    "ok",
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 		})
 	})
+
 	mux.HandleFunc("POST /v1/evaluate", func(w http.ResponseWriter, r *http.Request) {
-		var req RiskEvaluationRequest
+		var req scoring.EvaluationRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "invalid request payload", http.StatusBadRequest)
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"code":    "INVALID_PAYLOAD",
+				"message": "Invalid JSON risk evaluation request.",
+			})
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(RiskEvaluationResponse{
-			Decision: "allow",
-			Score:    0.05,
-		})
+		if req.MerchantID == "" || req.AmountMinor <= 0 {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
+				"code":    "VALIDATION_ERROR",
+				"message": "merchant_id and positive amount_minor are required.",
+			})
+			return
+		}
+		if req.RequestID == "" {
+			req.RequestID = r.Header.Get("X-Request-ID")
+		}
+
+		res := evaluator.Evaluate(req)
+		writeJSON(w, http.StatusOK, res)
 	})
+
 	return mux
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
 }
