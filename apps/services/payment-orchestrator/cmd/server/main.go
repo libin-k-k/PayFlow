@@ -11,9 +11,16 @@ import (
 	"time"
 
 	"github.com/payflow/payment-orchestrator/internal/infrastructure"
+	"github.com/payflow/payment-orchestrator/internal/security"
 )
 
 func main() {
+	httpCfg, err := security.LoadHTTPConfig(os.Getenv)
+	if err != nil {
+		slog.Error("invalid payment-orchestrator configuration", "error", err)
+		os.Exit(1)
+	}
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8081"
@@ -21,8 +28,10 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           infrastructure.NewHTTPHandler(),
+		Handler:           infrastructure.NewHTTPHandler(httpCfg),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

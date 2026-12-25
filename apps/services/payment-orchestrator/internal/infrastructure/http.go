@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/payflow/payment-orchestrator/internal/application"
@@ -12,7 +13,12 @@ import (
 	"github.com/payflow/payment-orchestrator/internal/providers"
 	"github.com/payflow/payment-orchestrator/internal/resilience"
 	"github.com/payflow/payment-orchestrator/internal/routing"
+	"github.com/payflow/payment-orchestrator/internal/security"
 )
+
+// callerLaravelCore is the only internal service allowed to start payments,
+// run status inquiries, or read provider state.
+const callerLaravelCore = "laravel-core"
 
 type HealthResponse struct {
 	Service   string `json:"service"`
@@ -21,7 +27,7 @@ type HealthResponse struct {
 }
 
 func NewDefaultOrchestrator() *application.Orchestrator {
-	breakers := resilience.NewCircuitBreakerRegistry(3, 30*time.Second)
+	breakers := resilience.NewCircuitBreakerRegistryWithConfig(resilience.LoadConfig(os.Getenv))
 	router := routing.NewRouter(
 		breakers,
 		providers.NewSimulatedGateway("razorpay_sim", []string{"UPI", "CARD", "NETBANKING", "WALLET"}, 15*time.Millisecond),
@@ -31,11 +37,20 @@ func NewDefaultOrchestrator() *application.Orchestrator {
 	return application.NewOrchestrator(router, breakers, 2*time.Second)
 }
 
-func NewHTTPHandler() http.Handler {
-	return NewHTTPHandlerWithOrchestrator(NewDefaultOrchestrator())
+// NewHTTPHandler builds the router with the default simulated orchestrator.
+func NewHTTPHandler(cfg security.HTTPConfig) http.Handler {
+	return NewHTTPHandlerWithOrchestrator(NewDefaultOrchestrator(), cfg)
 }
 
-func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator) http.Handler {
+// NewHTTPHandlerWithOrchestrator builds the router. Without a configured
+// verifier every sensitive route rejects requests (fail closed).
+func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator, cfg security.HTTPConfig) http.Handler {
+	verifier := cfg.Verifier
+	if verifier == nil {
+		verifier = security.NewVerifier(nil, security.DefaultMaxSkew)
+	}
+	requireCore := verifier.Require(callerLaravelCore)
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
@@ -46,12 +61,12 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator) http.Handler
 		})
 	})
 
-	mux.HandleFunc("GET /v1/providers/status", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("GET /v1/providers/status", requireCore(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"service":   "payment-orchestrator",
 			"providers": orch.ProviderStates(),
 		})
-	})
+	})))
 
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
@@ -69,7 +84,7 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator) http.Handler
 		}
 	})
 
-	mux.HandleFunc("POST /v1/payments/process", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /v1/payments/process", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req domain.PaymentRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
@@ -97,15 +112,15 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator) http.Handler
 			}
 			writeJSON(w, status, map[string]string{
 				"code":    "ORCHESTRATION_FAILED",
-				"message": err.Error(),
+				"message": "Payment orchestration failed.",
 			})
 			return
 		}
 
 		writeJSON(w, http.StatusOK, res)
-	})
+	})))
 
-	mux.HandleFunc("POST /v1/payments/inquire", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /v1/payments/inquire", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req domain.InquiryRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
@@ -130,28 +145,15 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator) http.Handler
 			}
 			writeJSON(w, status, map[string]string{
 				"code":    "INQUIRY_FAILED",
-				"message": err.Error(),
+				"message": "Payment status inquiry failed.",
 			})
 			return
 		}
 
 		writeJSON(w, http.StatusOK, res)
-	})
+	})))
 
-	return withCORS(mux)
-}
-
-func withCORS(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-ID, X-Correlation-ID")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	return security.CORS(cfg.AllowedOrigins)(mux)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

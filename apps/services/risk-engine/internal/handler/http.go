@@ -4,10 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/payflow/risk-engine/internal/scoring"
+	"github.com/payflow/risk-engine/internal/security"
 )
+
+// callerLaravelCore is the only internal service allowed to request risk evaluations.
+const callerLaravelCore = "laravel-core"
 
 type HealthResponse struct {
 	Service   string `json:"service"`
@@ -15,11 +20,20 @@ type HealthResponse struct {
 	Timestamp string `json:"timestamp"`
 }
 
-func NewHTTPHandler() http.Handler {
-	return NewHTTPHandlerWithEvaluator(scoring.NewEvaluator())
+// NewHTTPHandler builds the router with a default evaluator and the given security config.
+func NewHTTPHandler(cfg security.HTTPConfig) http.Handler {
+	return NewHTTPHandlerWithEvaluator(scoring.NewEvaluator(), cfg)
 }
 
-func NewHTTPHandlerWithEvaluator(evaluator *scoring.Evaluator) http.Handler {
+// NewHTTPHandlerWithEvaluator builds the router. Without a configured verifier
+// every evaluation request is rejected (fail closed).
+func NewHTTPHandlerWithEvaluator(evaluator *scoring.Evaluator, cfg security.HTTPConfig) http.Handler {
+	verifier := cfg.Verifier
+	if verifier == nil {
+		verifier = security.NewVerifier(nil, security.DefaultMaxSkew)
+	}
+	requireCore := verifier.Require(callerLaravelCore)
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
@@ -37,7 +51,7 @@ func NewHTTPHandlerWithEvaluator(evaluator *scoring.Evaluator) http.Handler {
 		_, _ = fmt.Fprintln(w, "payflow_risk_engine_up 1")
 	})
 
-	mux.HandleFunc("POST /v1/evaluate", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /v1/evaluate", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req scoring.EvaluationRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
@@ -46,35 +60,24 @@ func NewHTTPHandlerWithEvaluator(evaluator *scoring.Evaluator) http.Handler {
 			})
 			return
 		}
-		if req.MerchantID == "" || req.AmountMinor <= 0 {
+		if req.MerchantID == "" || req.AmountMinor <= 0 || len(strings.TrimSpace(req.Currency)) != 3 {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
 				"code":    "VALIDATION_ERROR",
-				"message": "merchant_id and positive amount_minor are required.",
+				"message": "merchant_id, positive amount_minor, and a 3-letter currency are required.",
 			})
 			return
 		}
+		// Client IP comes only from the signed Laravel payload. Proxy headers are
+		// ignored so a caller cannot spoof velocity identity with X-Forwarded-For.
 		if req.RequestID == "" {
 			req.RequestID = r.Header.Get("X-Request-ID")
 		}
 
 		res := evaluator.Evaluate(req)
 		writeJSON(w, http.StatusOK, res)
-	})
+	})))
 
-	return withCORS(mux)
-}
-
-func withCORS(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-ID, X-Correlation-ID")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	return security.CORS(cfg.AllowedOrigins)(mux)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

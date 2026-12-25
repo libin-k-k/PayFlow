@@ -6,11 +6,15 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/payflow/webhook-engine/internal/delivery"
 	"github.com/payflow/webhook-engine/internal/handler"
+	"github.com/payflow/webhook-engine/internal/security"
 )
 
 func TestHealthEndpoint(t *testing.T) {
-	h := handler.NewHTTPHandler()
+	engine := delivery.NewEngine(delivery.EngineConfig{})
+	t.Cleanup(func() { _ = engine.Close() })
+	h := handler.NewHTTPHandler(engine, security.HTTPConfig{})
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	rec := httptest.NewRecorder()
 

@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -99,8 +98,78 @@ func TestCircuitBreakerOpensAndFailsOverToSecondaryProvider(t *testing.T) {
 	}
 }
 
+func TestHalfOpenProbeBudgetFailsOverConcurrentTraffic(t *testing.T) {
+	breakers := resilience.NewCircuitBreakerRegistryWithConfig(resilience.Config{
+		FailureThreshold:  1,
+		SuccessThreshold:  1,
+		HalfOpenMaxProbes: 1,
+		ResetTimeout:      40 * time.Millisecond,
+	})
+	primary := providers.NewSimulatedGateway("razorpay_sim", []string{"CARD"}, 80*time.Millisecond)
+	secondary := providers.NewSimulatedGateway("stripe_sim", []string{"CARD"}, 0)
+	router := routing.NewRouter(breakers, primary, secondary)
+	orch := application.NewOrchestrator(router, breakers, 200*time.Millisecond)
+
+	if _, err := orch.Process(context.Background(), domain.PaymentRequest{
+		ID:              "pay_open",
+		AmountMinor:     10000,
+		Currency:        "INR",
+		PaymentMethod:   "CARD",
+		SimulateOutcome: "fail",
+	}); err != nil {
+		t.Fatalf("setup failure: %v", err)
+	}
+	if breakers.ForProvider("razorpay_sim").State() != resilience.StateOpen {
+		t.Fatal("expected primary breaker to open")
+	}
+
+	time.Sleep(50 * time.Millisecond)
+
+	started := make(chan struct{})
+	done := make(chan domain.PaymentResult, 1)
+	go func() {
+		close(started)
+		res, err := orch.Process(context.Background(), domain.PaymentRequest{
+			ID:            "pay_probe",
+			AmountMinor:   10000,
+			Currency:      "INR",
+			PaymentMethod: "CARD",
+		})
+		if err != nil {
+			t.Errorf("probe request failed: %v", err)
+		}
+		done <- res
+	}()
+	<-started
+	deadline := time.Now().Add(200 * time.Millisecond)
+	for breakers.ForProvider("razorpay_sim").Available() {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for the half-open probe to occupy the primary")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+
+	res, err := orch.Process(context.Background(), domain.PaymentRequest{
+		ID:            "pay_during_probe",
+		AmountMinor:   10000,
+		Currency:      "INR",
+		PaymentMethod: "CARD",
+	})
+	if err != nil {
+		t.Fatalf("concurrent request failed: %v", err)
+	}
+	if res.Provider != "stripe_sim" {
+		t.Fatalf("expected failover while the half-open probe is in flight, got %s", res.Provider)
+	}
+
+	probe := <-done
+	if probe.Provider != "razorpay_sim" || probe.Status != domain.PaymentStatusCaptured {
+		t.Fatalf("expected probe to stay on razorpay_sim, got %s %s", probe.Provider, probe.Status)
+	}
+}
+
 func TestHTTPProcessAndProvidersStatusEndpoints(t *testing.T) {
-	handler := infrastructure.NewHTTPHandler()
+	handler := infrastructure.NewHTTPHandler(securedTestConfig(t))
 
 	body, _ := json.Marshal(domain.PaymentRequest{
 		ID:                "pay_http_01",
@@ -112,8 +181,7 @@ func TestHTTPProcessAndProvidersStatusEndpoints(t *testing.T) {
 		PreferredProvider: "stripe_sim",
 	})
 
-	req := httptest.NewRequest(http.MethodPost, "/v1/payments/process", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	req := signedRequest(t, http.MethodPost, "/v1/payments/process", body)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -129,7 +197,7 @@ func TestHTTPProcessAndProvidersStatusEndpoints(t *testing.T) {
 		t.Fatalf("expected stripe_sim CAPTURED, got %s %s", result.Provider, result.Status)
 	}
 
-	statusReq := httptest.NewRequest(http.MethodGet, "/v1/providers/status", nil)
+	statusReq := signedRequest(t, http.MethodGet, "/v1/providers/status", nil)
 	statusRec := httptest.NewRecorder()
 	handler.ServeHTTP(statusRec, statusReq)
 	if statusRec.Code != http.StatusOK {

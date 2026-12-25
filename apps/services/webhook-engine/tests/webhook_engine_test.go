@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/payflow/webhook-engine/internal/delivery"
 )
@@ -31,7 +30,8 @@ func TestHMACSigningAndDeduplication(t *testing.T) {
 	}))
 	defer target.Close()
 
-	engine := delivery.NewEngine(target.Client(), 3, 5*time.Millisecond)
+	engine := newLocalTestEngine()
+	closeEngine(t, engine)
 	event := delivery.WebhookEvent{
 		EventID:    "evt_dedup_001",
 		MerchantID: "mch_01",
@@ -65,7 +65,8 @@ func TestTransientFailureRetriesAndRecovers(t *testing.T) {
 	}))
 	defer target.Close()
 
-	engine := delivery.NewEngine(target.Client(), 3, 5*time.Millisecond)
+	engine := newLocalTestEngine()
+	closeEngine(t, engine)
 	res := engine.Dispatch(context.Background(), delivery.WebhookEvent{
 		EventID:   "evt_retry_001",
 		EventType: "payment.captured",
@@ -91,7 +92,8 @@ func TestPermanent4xxRoutesToDLQAndReplaySucceeds(t *testing.T) {
 	}))
 	defer target.Close()
 
-	engine := delivery.NewEngine(target.Client(), 3, 5*time.Millisecond)
+	engine := newLocalTestEngine()
+	closeEngine(t, engine)
 	res := engine.Dispatch(context.Background(), delivery.WebhookEvent{
 		EventID:   "evt_dlq_001",
 		EventType: "refund.succeeded",

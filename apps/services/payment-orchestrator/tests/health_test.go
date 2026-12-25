@@ -7,10 +7,11 @@ import (
 	"testing"
 
 	"github.com/payflow/payment-orchestrator/internal/infrastructure"
+	"github.com/payflow/payment-orchestrator/internal/security"
 )
 
 func TestHealthEndpoint(t *testing.T) {
-	handler := infrastructure.NewHTTPHandler()
+	handler := infrastructure.NewHTTPHandler(security.HTTPConfig{})
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	rec := httptest.NewRecorder()
 

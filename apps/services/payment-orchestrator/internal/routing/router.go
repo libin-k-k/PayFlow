@@ -61,7 +61,7 @@ func (r *Router) ByName(name string) (providers.Gateway, error) {
 }
 
 func (r *Router) isHealthy(provider string) bool {
-	return r.breakers.ForProvider(provider).State() != resilience.StateOpen
+	return r.breakers.ForProvider(provider).Available()
 }
 
 func supportsMethod(g providers.Gateway, method string) bool {

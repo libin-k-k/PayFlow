@@ -8,7 +8,12 @@ import (
 	"time"
 
 	"github.com/payflow/webhook-engine/internal/delivery"
+	"github.com/payflow/webhook-engine/internal/security"
 )
+
+// callerLaravelCore is the only internal service allowed to dispatch webhooks,
+// read the DLQ, or replay events.
+const callerLaravelCore = "laravel-core"
 
 type HealthResponse struct {
 	Service   string `json:"service"`
@@ -16,11 +21,15 @@ type HealthResponse struct {
 	Timestamp string `json:"timestamp"`
 }
 
-func NewHTTPHandler() http.Handler {
-	return NewHTTPHandlerWithEngine(delivery.NewEngine(nil, 3, 100*time.Millisecond))
-}
+// NewHTTPHandler builds the webhook-engine router. Without a configured
+// verifier every sensitive route rejects requests (fail closed).
+func NewHTTPHandler(engine *delivery.Engine, cfg security.HTTPConfig) http.Handler {
+	verifier := cfg.Verifier
+	if verifier == nil {
+		verifier = security.NewVerifier(nil, security.DefaultMaxSkew)
+	}
+	requireCore := verifier.Require(callerLaravelCore)
 
-func NewHTTPHandlerWithEngine(engine *delivery.Engine) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
@@ -31,7 +40,7 @@ func NewHTTPHandlerWithEngine(engine *delivery.Engine) http.Handler {
 		})
 	})
 
-	mux.HandleFunc("POST /v1/webhooks/dispatch", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /v1/webhooks/dispatch", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var event delivery.WebhookEvent
 		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{
@@ -47,23 +56,34 @@ func NewHTTPHandlerWithEngine(engine *delivery.Engine) http.Handler {
 			})
 			return
 		}
+		// Do not echo the policy reason: it would help an attacker map internal networks.
+		if err := engine.ValidateTarget(event.TargetURL); err != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
+				"code":    "TARGET_URL_NOT_ALLOWED",
+				"message": "target_url must be an HTTPS URL to a public host.",
+			})
+			return
+		}
 		if event.RequestID == "" {
 			event.RequestID = r.Header.Get("X-Request-ID")
 		}
 
-		res := engine.Dispatch(r.Context(), event)
-		status := http.StatusOK
-		if res.Status != "DELIVERED" {
-			status = http.StatusBadGateway
+		res, err := engine.Accept(event)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{
+				"code":    "DISPATCH_FAILED",
+				"message": "Webhook dispatch could not be accepted.",
+			})
+			return
 		}
-		writeJSON(w, status, res)
-	})
+		writeJSON(w, deliveryStatusCode(res.Status), res)
+	})))
 
-	mux.HandleFunc("GET /v1/webhooks/dlq", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("GET /v1/webhooks/dlq", requireCore(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"items": engine.ListDLQ(),
 		})
-	})
+	})))
 
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
@@ -75,7 +95,7 @@ func NewHTTPHandlerWithEngine(engine *delivery.Engine) http.Handler {
 		_, _ = fmt.Fprintf(w, "payflow_webhook_dlq_size %d\n", len(engine.ListDLQ()))
 	})
 
-	mux.HandleFunc("POST /v1/webhooks/dlq/{event_id}/replay", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /v1/webhooks/dlq/{event_id}/replay", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		eventID := r.PathValue("event_id")
 		res, err := engine.ReplayDLQ(r.Context(), eventID)
 		if err != nil {
@@ -88,32 +108,28 @@ func NewHTTPHandlerWithEngine(engine *delivery.Engine) http.Handler {
 			}
 			writeJSON(w, http.StatusInternalServerError, map[string]string{
 				"code":    "REPLAY_FAILED",
-				"message": err.Error(),
+				"message": "Dead-letter replay failed.",
 			})
 			return
 		}
 
-		status := http.StatusOK
-		if res.Status != "DELIVERED" {
-			status = http.StatusBadGateway
-		}
-		writeJSON(w, status, res)
-	})
+		writeJSON(w, deliveryStatusCode(res.Status), res)
+	})))
 
-	return withCORS(mux)
+	return security.CORS(cfg.AllowedOrigins)(mux)
 }
 
-func withCORS(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-ID, X-Correlation-ID")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+func deliveryStatusCode(status string) int {
+	switch status {
+	case "DELIVERED":
+		return http.StatusOK
+	case "ACCEPTED":
+		return http.StatusAccepted
+	case "REJECTED":
+		return http.StatusUnprocessableEntity
+	default:
+		return http.StatusBadGateway
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
