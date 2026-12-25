@@ -40,6 +40,12 @@ class RolePermissionSeeder extends Seeder
             'platform.webhooks.manage',
             'platform.risk.evaluate',
             'platform.audit.view',
+            'platform.kyc.view',
+            'platform.kyc.manage',
+            'platform.settlements.view',
+            'platform.reconciliation.view',
+            'platform.disputes.view',
+            'platform.disputes.manage',
         ];
 
         foreach ($permissions as $permission) {
@@ -64,6 +70,12 @@ class RolePermissionSeeder extends Seeder
                 'platform.webhooks.manage',
                 'platform.risk.evaluate',
                 'platform.audit.view',
+                'platform.kyc.view',
+                'platform.kyc.manage',
+                'platform.settlements.view',
+                'platform.reconciliation.view',
+                'platform.disputes.view',
+                'platform.disputes.manage',
             ],
             // Read-only operators: can inspect merchants, payments, providers, and
             // webhooks, but cannot change merchant status or replay events.
@@ -74,6 +86,10 @@ class RolePermissionSeeder extends Seeder
                 'platform.providers.view',
                 'platform.webhooks.view',
                 'platform.audit.view',
+                'platform.kyc.view',
+                'platform.settlements.view',
+                'platform.reconciliation.view',
+                'platform.disputes.view',
             ],
             'merchant_owner' => [
                 'dashboard.view',
