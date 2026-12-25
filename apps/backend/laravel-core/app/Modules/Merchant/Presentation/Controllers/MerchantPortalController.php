@@ -7,6 +7,9 @@ use App\Models\ApiKey;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Settlement;
+use App\Modules\Merchant\Application\Commands\CreateApiKeyCommand;
+use App\Modules\Merchant\Application\Handlers\CreateApiKeyHandler;
+use App\Modules\Merchant\Presentation\Requests\CreateApiKeyRequest;
 use App\Shared\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -149,6 +152,19 @@ class MerchantPortalController extends Controller
             ->values();
 
         return ApiResponse::success(['items' => $items], $request);
+    }
+
+    public function createApiKey(CreateApiKeyRequest $request, CreateApiKeyHandler $handler): JsonResponse
+    {
+        $merchantId = (string) $request->attributes->get('authenticated_merchant_id');
+
+        $result = $handler->handle(new CreateApiKeyCommand(
+            merchantId: $merchantId,
+            name: (string) $request->validated('name'),
+            mode: (string) $request->validated('mode'),
+        ));
+
+        return ApiResponse::success($result, $request, 201);
     }
 
     public function revokeApiKey(Request $request, string $id): JsonResponse

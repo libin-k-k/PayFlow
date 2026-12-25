@@ -138,6 +138,7 @@ cd apps/control-panel && npm install && npm run dev
 - `GET http://localhost:8000/api/v1/merchant/orders` - Tenant-scoped orders list
 - `GET http://localhost:8000/api/v1/merchant/settlements` - Tenant-scoped settlement batches
 - `GET http://localhost:8000/api/v1/merchant/api-keys` - Tenant-scoped API key metadata
+- `POST http://localhost:8000/api/v1/merchant/api-keys` - Create a merchant API key (returns secret once)
 - `POST http://localhost:8000/api/v1/merchant/api-keys/{id}/revoke` - Revoke a merchant API key
 - `GET http://localhost:8081/health` - Payment Orchestrator health check
 - `GET http://localhost:8082/health` - Webhook Engine health check

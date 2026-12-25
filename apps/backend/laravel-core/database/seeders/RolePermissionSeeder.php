@@ -23,6 +23,7 @@ class RolePermissionSeeder extends Seeder
             'settlements.view',
             'disputes.manage',
             'api_keys.view',
+            'api_keys.create',
             'api_keys.revoke',
             'platform.merchants.manage',
             'platform.audit.view',
@@ -53,6 +54,7 @@ class RolePermissionSeeder extends Seeder
                 'settlements.view',
                 'disputes.manage',
                 'api_keys.view',
+                'api_keys.create',
                 'api_keys.revoke',
             ],
             'merchant_finance' => [
@@ -68,6 +70,7 @@ class RolePermissionSeeder extends Seeder
                 'payments.view',
                 'orders.view',
                 'api_keys.view',
+                'api_keys.create',
                 'api_keys.revoke',
             ],
             'merchant_viewer' => [

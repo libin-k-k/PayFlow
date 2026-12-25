@@ -184,4 +184,87 @@ class MerchantPortalApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'REVOKED');
     }
+
+    public function test_merchant_can_create_api_key_and_secret_is_returned_once(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $token = (string) $this->postJson('/api/v1/auth/login', [
+            'email' => 'merchant@acme.test',
+            'password' => 'PayFlow@2026',
+        ])->assertOk()->json('data.token');
+
+        $createResponse = $this->withToken($token)
+            ->postJson('/api/v1/merchant/api-keys', [
+                'name' => 'Checkout Backend Key',
+                'mode' => 'test',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.name', 'Checkout Backend Key')
+            ->assertJsonPath('data.mode', 'test')
+            ->assertJsonPath('data.status', 'ACTIVE');
+
+        $keyId = (string) $createResponse->json('data.id');
+        $secretKey = (string) $createResponse->json('data.secret_key');
+        $keyPrefix = (string) $createResponse->json('data.key_prefix');
+
+        $this->assertStringStartsWith('pf_test_', $secretKey);
+        $this->assertSame(substr($secretKey, 0, 16), $keyPrefix);
+        $this->assertArrayNotHasKey('key_hash', $createResponse->json('data'));
+
+        $this->assertDatabaseHas('api_keys', [
+            'id' => $keyId,
+            'name' => 'Checkout Backend Key',
+            'mode' => 'test',
+            'key_prefix' => $keyPrefix,
+            'key_hash' => hash('sha256', $secretKey),
+            'status' => 'ACTIVE',
+        ]);
+
+        // Subsequent list response must not expose secret_key or key_hash.
+        $listResponse = $this->withToken($token)
+            ->getJson('/api/v1/merchant/api-keys')
+            ->assertOk();
+
+        $listed = collect($listResponse->json('data.items'))->firstWhere('id', $keyId);
+        $this->assertNotNull($listed);
+        $this->assertArrayNotHasKey('secret_key', $listed);
+        $this->assertArrayNotHasKey('key_hash', $listed);
+
+        // Invalid mode is rejected.
+        $this->withToken($token)
+            ->postJson('/api/v1/merchant/api-keys', [
+                'name' => 'Bad Mode Key',
+                'mode' => 'staging',
+            ])
+            ->assertUnprocessable();
+    }
+
+    public function test_viewer_cannot_create_api_key(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $acme = Merchant::query()->where('code', 'mch_acme_01')->firstOrFail();
+        $viewer = User::query()->create([
+            'name' => 'Viewer User',
+            'email' => 'viewer2@acme.test',
+            'password' => Hash::make('PayFlow@2026'),
+            'email_verified_at' => now(),
+        ]);
+        $acme->users()->attach($viewer->id, ['role' => 'viewer']);
+        $viewer->syncRoles(['merchant_viewer']);
+
+        $token = (string) $this->postJson('/api/v1/auth/login', [
+            'email' => 'viewer2@acme.test',
+            'password' => 'PayFlow@2026',
+        ])->assertOk()->json('data.token');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/merchant/api-keys', [
+                'name' => 'Unauthorized Key',
+                'mode' => 'test',
+            ])
+            ->assertForbidden();
+    }
 }

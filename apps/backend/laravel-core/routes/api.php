@@ -30,6 +30,8 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:settlements.view,api');
             Route::get('/api-keys', [MerchantPortalController::class, 'apiKeys'])
                 ->middleware('permission:api_keys.view,api');
+            Route::post('/api-keys', [MerchantPortalController::class, 'createApiKey'])
+                ->middleware('permission:api_keys.create,api');
             Route::post('/api-keys/{id}/revoke', [MerchantPortalController::class, 'revokeApiKey'])
                 ->middleware('permission:api_keys.revoke,api');
         });
