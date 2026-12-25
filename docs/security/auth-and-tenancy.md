@@ -1,4 +1,4 @@
-# Authentication, RBAC, and Multi-Tenant Isolation
+# Authentication, RBAC, Multi-Tenant Isolation, and Audit
 
 ## Authentication
 
@@ -13,8 +13,8 @@ Roles and permissions are managed by `spatie/laravel-permission` on the `api` gu
 
 - `super_admin`: Platform super admin role. Has zero directly attached permissions and bypasses all authorization checks via `Gate::before`.
 - `platform_ops`: Internal operations access across platform management and audit views.
-- `merchant_owner`: Full merchant portal access including API key management and merchant profile updates.
-- `merchant_finance`: Dashboard, payments, orders, refunds, settlements, and disputes.
+- `merchant_owner`: Full merchant portal access including API key management, profile updates, settlements, and disputes.
+- `merchant_finance`: Dashboard, payments, orders, refunds, settlements, reconciliation, and disputes.
 - `merchant_developer`: Dashboard, payments, orders, and API key view/create/revoke.
 - `merchant_viewer`: Read-only access to dashboard, payments, orders, and settlements.
 
@@ -29,3 +29,12 @@ Roles and permissions are managed by `spatie/laravel-permission` on the `api` gu
 - Generated keys use the format `pf_{mode}_{48_hex_chars}` (`mode` is `test` or `live`).
 - Only `key_prefix` (first 16 characters) and `key_hash` (`SHA-256` hex digest) are stored in MySQL.
 - The plaintext `secret_key` is returned once in the `201 Created` response of `POST /api/v1/merchant/api-keys` and is never returned again in list endpoints or logs.
+
+## Webhook Signing (HMAC-SHA256)
+
+- Outbound webhooks from the Go Webhook Engine are signed with `HMAC-SHA256(secret, timestamp + "." + body)` so merchant receivers can verify payload authenticity and reject replayed requests.
+- Dead-letter queue listing endpoints redact webhook signing secrets before returning metadata.
+
+## Immutable Audit Trail
+
+- Sensitive merchant operations (such as opening or resolving disputes) write append-only records to `audit_logs` via `AuditLogger`, capturing `merchant_id`, `actor_id`, `action`, `resource_type`, `resource_id`, and structured metadata.
