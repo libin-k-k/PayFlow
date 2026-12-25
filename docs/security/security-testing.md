@@ -94,6 +94,6 @@ Latest live smoke after fixes: 58 checks, 0 failures.
 ## What this does not cover
 
 - No real card data, CVV, or live acquiring credentials are in scope. Providers are simulators.
-- Go webhook DLQ and risk velocity windows are in-memory in this local stack.
-- Control panel pages without platform list APIs are still incomplete and were not treated as security controls.
+- Webhook delivery state is stored in a local file. Risk velocity windows stay in process memory.
+- Control panel merchant, payment, and audit screens call Laravel admin APIs. Frontend route guards are not a security boundary.
 - This is not a third-party audit, WAF review, or production key-management review.

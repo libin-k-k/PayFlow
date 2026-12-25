@@ -7,6 +7,7 @@
 - `POST /api/v1/auth/logout` revokes the active Passport token so subsequent requests return `401 Unauthorized`.
 - Users without a linked merchant (except `super_admin`) receive `403 MERCHANT_NOT_ASSIGNED` on login.
 - Users linked to a non-active merchant (for example, `SUSPENDED`) receive `403 MERCHANT_SUSPENDED` on login.
+- `POST /api/v1/auth/login` is limited to 5 attempts per minute per email and IP. Other API routes are limited to 60 requests per minute.
 
 ## Role-Based Access Control (RBAC)
 
@@ -39,6 +40,7 @@ Roles and permissions are managed by `spatie/laravel-permission` on the `api` gu
 ## Immutable Audit Trail
 
 - Sensitive merchant operations (such as opening or resolving disputes) write append-only records to `audit_logs` via `AuditLogger`, capturing `merchant_id`, `actor_id`, `action`, `resource_type`, `resource_id`, and structured metadata.
+- Platform operators with `platform.audit.view` can read those records through `GET /api/v1/admin/audit-logs`.
 
 ## Security testing
 

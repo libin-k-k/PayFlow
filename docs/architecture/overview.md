@@ -1,15 +1,15 @@
 # PayFlow System Architecture
 
-PayFlow is a hybrid distributed payment infrastructure simulation platform built with **Laravel (PHP 8.3)**, **Go (1.24)**, **React + TypeScript + Tailwind CSS**, **MySQL 8.4**, and **Redis 7**.
+PayFlow is a hybrid distributed payment infrastructure simulation platform built with **Laravel (PHP 8.4)**, **Go (1.27)**, **React + TypeScript + Tailwind CSS**, **MySQL 8.4**, and **Redis 7**.
 
 ## Service Ownership
 
 | Service | Stack | Path | Port | Responsibility |
 |---|---|---|---|---|
-| Financial Core API | Laravel (PHP 8.3+) | `apps/backend/laravel-core` | `8000` | Merchants, auth, RBAC, API keys, orders, payments, refunds, ledger, settlements, reconciliation, disputes, audit logs, transactional outbox |
-| Payment Orchestrator | Go 1.24 | `apps/services/payment-orchestrator` | `8081` | Provider selection, method-aware routing, timeouts, circuit breakers, status inquiry |
-| Webhook Engine | Go 1.24 | `apps/services/webhook-engine` | `8082` | HMAC-SHA256 signing, event deduplication, exponential backoff retries, DLQ & replay |
-| Risk Engine | Go 1.24 | `apps/services/risk-engine` | `8083` | Velocity checks, duplicate fingerprinting, explainable risk scoring (`0-100`) |
+| Financial Core API | Laravel (PHP 8.4) | `apps/backend/laravel-core` | `8000` | Merchants, auth, RBAC, API keys, orders, payments, refunds, ledger, settlements, reconciliation, disputes, audit logs, transactional outbox |
+| Payment Orchestrator | Go 1.27 | `apps/services/payment-orchestrator` | `8081` | Provider selection, method-aware routing, timeouts, circuit breakers, status inquiry |
+| Webhook Engine | Go 1.27 | `apps/services/webhook-engine` | `8082` | HMAC-SHA256 signing, event deduplication, exponential backoff retries, DLQ & replay |
+| Risk Engine | Go 1.27 | `apps/services/risk-engine` | `8083` | Velocity checks, duplicate fingerprinting, explainable risk scoring (`0-100`) |
 | Merchant Panel | React + Vite + Tailwind | `apps/merchant-panel` | `5173` | Merchant-facing dashboard |
 | Control Admin Panel | React + Vite + Tailwind | `apps/control-panel` | `5174` | Internal platform administration console |
 | Observability | Prometheus + Grafana | `infrastructure/monitoring` | `9090` / `3000` | Metrics scraping (`/metrics`) and dashboards |
@@ -18,7 +18,7 @@ PayFlow is a hybrid distributed payment infrastructure simulation platform built
 
 `apps/backend/laravel-core` follows a DDD-inspired modular monolith structure under `app/Modules/<Module>/` (`Domain`, `Application`, `Infrastructure`, `Presentation`). Each module owns its own route file (`Presentation/Routes/api.php`) auto-loaded inside the `/api/v1` prefix by `routes/api.php`:
 
-- `Authentication`, `Merchant`, `Orders`, `Payments`, `Refunds`, `Ledger`, `Settlements`, `Reconciliation`, `Disputes`, `Audit`.
+- `Authentication`, `Merchant`, `Orders`, `Payments`, `Refunds`, `Ledger`, `Settlements`, `Reconciliation`, `Disputes`, `Audit`, `Platform`.
 
 ## Core Boundaries
 

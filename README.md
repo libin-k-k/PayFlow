@@ -6,13 +6,13 @@
 
 ### Hybrid Distributed Payment Infrastructure & Orchestration Platform
 
-**PayFlow** is an open-source payment gateway and orchestration simulation platform built with **Laravel (PHP 8.3)**, **Go (1.24)**, **React + TypeScript + Tailwind CSS**, **MySQL 8.4**, and **Redis 7**. It models how modern payment aggregators separate financial correctness from high-concurrency processing: double-entry accounting, DB-backed idempotency, provider timeout recovery, circuit breakers, transactional outbox delivery, settlements, reconciliation, and explainable risk scoring.
+**PayFlow** is an open-source payment gateway and orchestration simulation platform built with **Laravel (PHP 8.4)**, **Go (1.27)**, **React + TypeScript + Tailwind CSS**, **MySQL 8.4**, and **Redis 7**. It models how modern payment aggregators separate financial correctness from high-concurrency processing: double-entry accounting, DB-backed idempotency, provider timeout recovery, circuit breakers, transactional outbox delivery, settlements, reconciliation, and explainable risk scoring.
 
 > **Disclaimer:** PayFlow runs with simulated payment providers only. It does not collect, hold, or transfer real money, and it does not store real card credentials.
 
 <p align="center">
   <img alt="Laravel" src="https://img.shields.io/badge/Laravel-Financial%20Core-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" />
-  <img alt="Go" src="https://img.shields.io/badge/Go-1.24%20Processing%20Services-00ADD8?style=for-the-badge&logo=go&logoColor=white" />
+  <img alt="Go" src="https://img.shields.io/badge/Go-1.27%20Processing%20Services-00ADD8?style=for-the-badge&logo=go&logoColor=white" />
   <img alt="React" src="https://img.shields.io/badge/React-19%20Dashboards-61DAFB?style=for-the-badge&logo=react&logoColor=0B0D12" />
   <img alt="MySQL" src="https://img.shields.io/badge/MySQL-8.4%20Source%20of%20Truth-4479A1?style=for-the-badge&logo=mysql&logoColor=white" />
   <img alt="Redis" src="https://img.shields.io/badge/Redis-7%20Cache%20%26%20Queues-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
@@ -77,8 +77,8 @@ Most payment bugs are not syntax errors. They happen at the boundary between net
 - **Double-Entry Financial Ledger:** Balanced journal postings (`SUM(DEBIT) == SUM(CREDIT)`), automated platform fee calculation, immutable entries, and reversal-based refund and settlement accounting.
 - **Transactional Outbox & Webhook Engine (Go):** Atomic event recording in MySQL, HMAC-SHA256 payload signing (`timestamp.body`), `event_id` deduplication, exponential backoff with jitter, and replayable dead-letter queue (DLQ).
 - **Settlements & Reconciliation:** Batch settlement generation with zero double-settlement guarantees and automated provider statement reconciliation to surface amount or status mismatches.
-- **Explainable Risk Engine (Go) & Disputes:** Deterministic risk scoring (`0-100`) using amount thresholds, IP velocity windows, and duplicate fingerprinting, paired with dispute lifecycle tracking (`OPEN -> UNDER_REVIEW / WON / LOST`) and immutable audit logs.
-- **Merchant & Control Panels (React):** Two standalone React + TypeScript + Tailwind CSS frontends with a strict 4-file CSS architecture (`color.css`, `style.css`, `responsive.css`, `animation.css`). The Merchant Panel uses a light treasury workspace for payments, refunds, disputes, settlements, and ledger reports. The Control Admin Panel uses a dark operations console for service health, provider circuit breakers, webhook DLQ inspection, and sample risk evaluation. Both share the PayFlow mark as the sidebar logo and browser favicon, tokenized colors, accessible status badges, a fixed desktop sidebar with a thin overlay scroll treatment, and responsive layouts.
+- **Explainable Risk Engine (Go) & Disputes:** Deterministic risk scoring (`0-100`) using amount thresholds, IP velocity windows, and HMAC duplicate fingerprints, paired with dispute lifecycle tracking (`OPEN -> UNDER_REVIEW / WON / LOST`) and immutable audit logs.
+- **Merchant & Control Panels (React):** Two standalone React + TypeScript + Tailwind CSS frontends with a strict 4-file CSS architecture (`color.css`, `style.css`, `responsive.css`, `animation.css`). The Merchant Panel uses a light treasury workspace for payments, refunds, disputes, settlements, ledger reports, and webhook endpoint setup. The Control Admin Panel uses a dark operations console for merchant status, platform payments, audit logs, service health, provider circuit breakers, webhook DLQ inspection, and sample risk evaluation. Both share the PayFlow mark as the sidebar logo and browser favicon, tokenized colors, accessible status badges, a fixed desktop sidebar with a thin overlay scroll treatment, and responsive layouts.
 
 ---
 
@@ -95,7 +95,7 @@ flowchart TB
   end
 
   subgraph Core["Financial Core Plane"]
-    LARAVEL["Laravel Financial Core API<br/>PHP 8.3 · Passport · Spatie RBAC · :8000"]
+    LARAVEL["Laravel Financial Core API<br/>PHP 8.4 · Passport · Spatie RBAC · :8000"]
   end
 
   subgraph Processing["Go Processing Plane"]
@@ -129,10 +129,10 @@ flowchart TB
 
 | Service | Stack | Responsibility | Data Ownership |
 |---|---|---|---|
-| `apps/backend/laravel-core` | Laravel (PHP 8.3) | Merchants, auth, RBAC, API keys, orders, payments, refunds, ledger, settlements, reconciliation, disputes, audit logs, outbox | Owns all MySQL financial tables |
-| `apps/services/payment-orchestrator` | Go 1.24 | Provider selection, failover routing, circuit breakers, timeouts, status inquiry | Stateless + in-memory breaker state |
-| `apps/services/webhook-engine` | Go 1.24 | HMAC-SHA256 signing, event deduplication, exponential backoff retries, DLQ & replay | Delivery & DLQ state |
-| `apps/services/risk-engine` | Go 1.24 | Velocity checks, duplicate fingerprinting, explainable risk scoring (`approve` / `manual_review` / `reject`) | Sliding-window risk state |
+| `apps/backend/laravel-core` | Laravel (PHP 8.4) | Merchants, auth, RBAC, API keys, orders, payments, refunds, ledger, settlements, reconciliation, disputes, audit logs, outbox | Owns all MySQL financial tables |
+| `apps/services/payment-orchestrator` | Go 1.27 | Provider selection, failover routing, circuit breakers, timeouts, status inquiry | Stateless + in-memory breaker state |
+| `apps/services/webhook-engine` | Go 1.27 | HMAC-SHA256 signing, event deduplication, exponential backoff retries, DLQ & replay | Delivery & DLQ state |
+| `apps/services/risk-engine` | Go 1.27 | Velocity checks, duplicate fingerprinting, explainable risk scoring (`approve` / `manual_review` / `reject`) | Sliding-window risk state |
 | `apps/merchant-panel` | React + Vite + Tailwind | Merchant self-service portal (payments, refunds, disputes, ledger reports, API keys, profile) | Consumes Laravel API |
 | `apps/control-panel` | React + Vite + Tailwind | Internal platform operations console (health, providers, webhooks, risk) | Consumes Laravel and Go service APIs |
 
@@ -236,8 +236,8 @@ Every financial event posts a balanced journal transaction in `ledger_transactio
 - **Authentication & RBAC:** Laravel Passport (`auth:api`) personal access tokens paired with `spatie/laravel-permission` on the `api` guard. `super_admin` bypasses checks via `Gate::before`.
 - **Multi-Tenant Isolation:** Merchant identity is always resolved from the authenticated token (`merchant.context` middleware), never trusted from request payloads or query parameters. Cross-tenant access attempts are blocked at the query and authorization layers.
 - **API Key Hygiene:** Generated keys follow `pf_{mode}_{48_hex}`. Only the SHA-256 hash and a 16-character prefix are persisted; the raw secret is shown once at creation time.
-- **Circuit Breakers & Failover:** Each simulated gateway (`razorpay_sim`, `stripe_sim`, `payu_sim`) has its own circuit breaker. Repeated provider failures open the breaker and route eligible payment methods to healthy fallback providers.
-- **Transactional Outbox & At-Least-Once Webhooks:** Outbox rows are written inside the financial DB transaction. The Go Webhook Engine signs requests with `HMAC-SHA256(secret, timestamp + "." + body)`, retries transient `5xx` / network errors with exponential backoff + jitter, and moves terminal failures to a replayable DLQ.
+- **Circuit Breakers & Failover:** Each simulated gateway (`razorpay_sim`, `stripe_sim`, `payu_sim`) has its own circuit breaker. Repeated provider failures open the breaker and route eligible payment methods to healthy fallback providers. After the reset timeout the breaker enters `HALF_OPEN` and admits only a bounded number of probe requests (default 1). Extra concurrent traffic fails over. The breaker closes only after the configured success threshold.
+- **Transactional Outbox & At-Least-Once Webhooks:** Outbox rows are written inside the financial DB transaction. `payflow:outbox-dispatch` claims committed rows, then calls the Go Webhook Engine after the claim transaction commits. The engine accepts a dispatch, persists the event, and returns `202`. Background workers sign with `HMAC-SHA256(secret, timestamp + "." + body)`, retry transient `5xx` / network errors with exponential backoff + jitter, and move terminal failures to a replayable DLQ. Duplicate `event_id` values are claimed atomically. Delivery state survives process restart.
 - **Structured Observability:** Services emit structured logs with correlation metadata and expose Prometheus `/metrics` endpoints.
 
 ---
@@ -269,6 +269,7 @@ payflow/
 ├── tests/load/                         # k6 load tests & failure injection scripts
 ├── .github/workflows/ci.yml            # 5-job GitHub Actions CI pipeline
 ├── docker-compose.yml
+├── docker-compose.prod.yml
 └── Makefile
 ```
 
@@ -278,8 +279,8 @@ payflow/
 
 ### 8.1 Prerequisites
 
-- PHP 8.3+ and Composer
-- Go 1.24+
+- PHP 8.4 and Composer
+- Go 1.27
 - Node.js 22+ and npm
 - MySQL 8.4+ and Redis 7+ (or Docker with Docker Compose)
 
@@ -298,10 +299,34 @@ Key environment variables in `.env`:
 | Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` |
 | Cache & Queue | `REDIS_HOST`, `REDIS_PORT` |
 | Go Services | `PAYMENT_ORCHESTRATOR_PORT`, `WEBHOOK_ENGINE_PORT`, `RISK_ENGINE_PORT` |
+| Circuit breaker | `CIRCUIT_FAILURE_THRESHOLD` (default 3), `CIRCUIT_SUCCESS_THRESHOLD` (default 1), `CIRCUIT_HALF_OPEN_MAX_PROBES` (default 1), `CIRCUIT_RESET_TIMEOUT` (default `30s`) |
+| Internal auth | `INTERNAL_LARAVEL_SERVICE_SECRET` (required, at least 32 bytes, shared by Laravel and the Go services) |
+| Operator seed | `PAYFLOW_SUPER_ADMIN_PASSWORD` (required when `APP_ENV=production`) |
+| CORS | `CORS_ALLOWED_ORIGINS` (exact origins, comma-separated, no wildcards; used by the Laravel API and the Go services) |
+| Webhook targets | `APP_ENV`, `WEBHOOK_ALLOW_HTTP_TARGETS`, `WEBHOOK_ALLOW_PRIVATE_TARGETS` (dev and test only) |
+| Webhook state | `WEBHOOK_STATE_PATH` (required when `APP_ENV=production`; local default `data/webhook-state.json`) |
+| Outbox dispatcher | `OUTBOX_BATCH_SIZE`, `OUTBOX_MAX_ATTEMPTS`, `OUTBOX_LEASE_SECONDS`, `OUTBOX_BASE_BACKOFF_SECONDS`, `OUTBOX_MAX_BACKOFF_SECONDS` |
+| Risk engine | `RISK_FINGERPRINT_SECRET` (required, at least 32 bytes), `RISK_FINGERPRINT_SECRET_PREVIOUS` (optional rotation), `RISK_VELOCITY_LIMIT`, `RISK_VELOCITY_WINDOW`, `RISK_DUPLICATE_WINDOW`, `RISK_MAX_IP_ENTRIES`, `RISK_MAX_FINGERPRINT_ENTRIES` |
 | Frontend | `VITE_API_BASE_URL` |
-| Control Panel Go URLs | `VITE_ORCHESTRATOR_URL`, `VITE_WEBHOOK_URL`, `VITE_RISK_URL` |
+
+Generate the internal service secret with `openssl rand -hex 32` and put it in `INTERNAL_LARAVEL_SERVICE_SECRET`. Docker Compose hands it to each Go service as `laravel-core=<secret>`, and refuses to start the stack while the secret or the database passwords are missing from `.env`.
 
 When running Laravel outside Docker, also configure `apps/backend/laravel-core/.env` with your local MySQL credentials.
+
+### 8.2.1 Go Service Authentication
+
+The sensitive endpoints of the Go services accept only requests signed by `laravel-core`. Each request carries these headers:
+
+| Header | Value |
+|---|---|
+| `X-PayFlow-Service-Id` | Caller id, for example `laravel-core` |
+| `X-PayFlow-Service-Timestamp` | Unix seconds, accepted within 5 minutes of server time |
+| `X-PayFlow-Service-Nonce` | Unique value per request, rejected if reused within the replay window |
+| `X-PayFlow-Service-Signature` | Hex HMAC-SHA256 over `METHOD`, request URI, service id, timestamp, nonce, and SHA-256 of the body, joined by newlines |
+
+Missing or invalid credentials return `401`. A valid caller outside the endpoint allowlist returns `403`. `/health` and `/metrics` stay public. Request bodies are capped at 1 MiB.
+
+Browsers never receive these secrets. The Control Panel calls `/api/v1/admin/*` on Laravel, and Laravel signs the request to the Go service (`providers`, `webhooks/dlq`, `risk/evaluate`, and `system-health`).
 
 ### 8.3 Run with Docker Compose
 
@@ -327,6 +352,14 @@ Stop all containers:
 make down
 ```
 
+Local Compose publishes MySQL, Redis, and the Go services on `127.0.0.1` only. For a host that should not expose those ports at all:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+```
+
+Compose waits for health checks before starting dependents. Laravel, Nginx, the Go services, and both panels define health checks.
+
 ### 8.4 Run Locally (Without Docker)
 
 **1. Laravel Financial Core:**
@@ -337,22 +370,26 @@ composer install
 php artisan passport:keys
 php artisan migrate --seed
 php artisan serve --port=8000
+php artisan payflow:outbox-dispatch --loop
 ```
+
+Laravel reads `INTERNAL_LARAVEL_SERVICE_SECRET`, `CORS_ALLOWED_ORIGINS`, and the Go service URLs (`ORCHESTRATOR_INTERNAL_URL`, `WEBHOOK_INTERNAL_URL`, `RISK_INTERNAL_URL`) from `apps/backend/laravel-core/.env`.
 
 Seeded demo accounts created by `php artisan migrate --seed`:
 
 | Role | Email | Password |
 |---|---|---|
-| Platform Super Admin | `superadmin@payflow.test` | `PayFlow@2026` |
+| Platform Super Admin (Control Panel) | `superadmin@payflow.test` | `PayFlow@2026` (dev and test only, set `PAYFLOW_SUPER_ADMIN_PASSWORD` elsewhere) |
 | Acme Commerce Pvt Ltd (Merchant) | `merchant@acme.test` | `PayFlow@2026` |
 | Nova Digital Retail (Merchant) | `merchant@nova.test` | `PayFlow@2026` |
 
 **2. Go Services (run each in a separate terminal):**
 
 ```bash
+export INTERNAL_SERVICE_CLIENTS="laravel-core=$INTERNAL_LARAVEL_SERVICE_SECRET"
 cd apps/services/payment-orchestrator && go run ./cmd/server
-cd apps/services/webhook-engine && go run ./cmd/server
-cd apps/services/risk-engine && go run ./cmd/server
+cd apps/services/webhook-engine && WEBHOOK_STATE_PATH=data/webhook-state.json go run ./cmd/server
+cd apps/services/risk-engine && RISK_FINGERPRINT_SECRET="$RISK_FINGERPRINT_SECRET" go run ./cmd/server
 ```
 
 **3. React Applications:**
@@ -362,16 +399,19 @@ cd apps/merchant-panel && npm install && npm run dev
 cd apps/control-panel && npm install && npm run dev
 ```
 
+The Control Panel sign-in page accepts platform operator accounts only. Merchant accounts are refused there.
+
 ---
 
 ## 9. Services & Application URLs
 
 | Service | Stack | Path | Local URL |
 |---|---|---|---|
-| Financial Core API | Laravel (PHP 8.3) + Nginx | `apps/backend/laravel-core` | `http://localhost:8000` |
-| Payment Orchestrator | Go 1.24 | `apps/services/payment-orchestrator` | `http://localhost:8081` |
-| Webhook Engine | Go 1.24 | `apps/services/webhook-engine` | `http://localhost:8082` |
-| Risk Engine | Go 1.24 | `apps/services/risk-engine` | `http://localhost:8083` |
+| Financial Core API | Laravel (PHP 8.4) + Nginx | `apps/backend/laravel-core` | `http://localhost:8000` |
+| Outbox Dispatcher | Laravel Artisan | `apps/backend/laravel-core` | no public port (`payflow:outbox-dispatch --loop`) |
+| Payment Orchestrator | Go 1.27 | `apps/services/payment-orchestrator` | `http://localhost:8081` |
+| Webhook Engine | Go 1.27 | `apps/services/webhook-engine` | `http://localhost:8082` |
+| Risk Engine | Go 1.27 | `apps/services/risk-engine` | `http://localhost:8083` |
 | Merchant Panel | React + Vite + Tailwind | `apps/merchant-panel` | `http://localhost:5173` |
 | Control Admin Panel | React + Vite + Tailwind | `apps/control-panel` | `http://localhost:5174` |
 | Primary Database | MySQL 8.4 | `infrastructure/mysql` | `localhost:3306` |
@@ -418,7 +458,7 @@ bash tests/load/failure-injection.sh
 
 Every push and pull request runs `.github/workflows/ci.yml` across five jobs:
 
-- **hygiene:** Verifies no `.env` files are committed and validates `docker-compose.yml`.
+- **hygiene:** Verifies no `.env` files are committed and validates `docker-compose.yml` plus the production overlay.
 - **laravel-core:** Boots MySQL 8.4 and Redis 7, runs `composer validate`, Laravel Pint, migrations, and PHPUnit.
 - **go-services:** Runs `gofmt`, `go vet`, `go test -race`, and `go build` across all three Go services.
 - **react-panels:** Runs `oxlint` and `tsc -b && vite build` for both React panels.
@@ -429,7 +469,12 @@ Every push and pull request runs `.github/workflows/ci.yml` across five jobs:
 ## 11. Known Limitations
 
 - Payment providers (`razorpay_sim`, `stripe_sim`, `payu_sim`) are deterministic simulators designed for testing routing, timeouts, and circuit breakers rather than live acquiring rails.
-- Webhook DLQ state and risk velocity windows are kept in-memory inside the Go services for local simplicity; production scale would externalize them to Redis / durable storage.
+- Webhook delivery state is stored in a local file (`WEBHOOK_STATE_PATH`). The file contains signing secrets and must stay private. Multi-instance webhook workers would need a shared store such as Redis.
+- Risk velocity and duplicate fingerprints stay in process memory, with TTL eviction and a max-entry cap. Restarting the risk engine clears those windows. Fingerprint keys are HMAC digests, not raw email addresses.
+- Merchants register one webhook URL through the Merchant Panel Webhooks page or `PUT /api/v1/merchant/webhook-endpoint`. The signing secret is shown once. The webhook engine still validates the destination before delivery.
+- The Control Panel and Merchant Panel keep the Bearer token in `localStorage`. An httpOnly cookie session is planned. Until then, XSS in either panel exposes the token.
+- Control Panel KYC, settlements, reconciliation, disputes, and routing screens are still placeholders. Merchant, payment, webhook DLQ, risk, provider, health, and audit screens call the Laravel admin API.
+- Neither React panel has a component test runner yet. CI currently runs lint and production builds.
 - Designed for single-node Docker Compose parity out of the box; multi-region deployment and MySQL read-replica routing are out of scope for the local simulation stack.
 
 ---
@@ -445,6 +490,8 @@ Detailed technical references and API contracts live under `docs/` and `packages
 - [Double-Entry Ledger Design](docs/ledger/double-entry.md)
 - [Authentication & Multi-Tenant Security](docs/security/auth-and-tenancy.md)
 - [Security Testing Notes](docs/security/security-testing.md)
+- [Initial Audit Report](docs/audit/initial-audit.md)
+- [Final Audit Report](docs/audit/final-audit-report.md)
 - [API v1 Reference](docs/api/v1-endpoints.md)
 - [OpenAPI v1 Contract](packages/api-contracts/openapi-v1.yaml)
 

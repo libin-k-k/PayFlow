@@ -90,7 +90,7 @@ paths:
           description: Service is healthy
   /auth/login:
     post:
-      summary: Merchant or super admin login
+      summary: Merchant or platform operator login
       responses:
         '200':
           description: Passport Bearer token issued
@@ -212,3 +212,101 @@ paths:
           description: Payment not found
         '422':
           description: Invalid payment state transition
+  /admin/system-health:
+    get:
+      summary: Coarse health of each platform service (platform.providers.view)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Service status list
+        '403':
+          description: Missing permission
+  /admin/providers/status:
+    get:
+      summary: Circuit breaker state per provider (platform.providers.view)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Provider states proxied from the orchestrator
+        '503':
+          description: Orchestrator unreachable or rejected the signed request
+  /admin/webhooks/dlq:
+    get:
+      summary: Dead-lettered webhook events (platform.webhooks.view)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dead-letter items
+  /admin/webhooks/dlq/{eventId}/replay:
+    post:
+      summary: Replay a dead-lettered event (platform.webhooks.manage, audited)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Replay outcome returned as data (DELIVERED, DEAD_LETTERED, or REJECTED)
+        '404':
+          description: Event not in the dead-letter queue
+        '422':
+          description: Malformed event id
+  /admin/risk/evaluate:
+    post:
+      summary: Explainable risk decision (platform.risk.evaluate)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Decision, score, and reasons
+        '422':
+          description: Validation error
+  /admin/merchants:
+    get:
+      summary: Merchant list without contact fields (platform.merchants.view)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Paginated merchants
+  /admin/merchants/{id}/status:
+    patch:
+      summary: Set merchant status with a reason (platform.merchants.manage, audited)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Merchant status updated
+        '404':
+          description: Merchant not found
+        '422':
+          description: Invalid status or missing reason
+  /admin/payments:
+    get:
+      summary: Payments across merchants (platform.payments.view)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Paginated payments
+  /admin/audit-logs:
+    get:
+      summary: Platform audit logs (platform.audit.view)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Paginated audit records
