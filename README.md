@@ -292,11 +292,18 @@ cd PayFlow
 cp .env.example .env
 ```
 
+Generate a Laravel `APP_KEY` and put it in the root `.env`. Compose will not start Laravel without it:
+
+```bash
+php -r "echo 'base64:'.base64_encode(random_bytes(32)), PHP_EOL;"
+```
+
 Key environment variables in `.env`:
 
 | Variable Group | Variables |
 |---|---|
-| Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` |
+| Application | `APP_ENV`, `APP_DEBUG`, `APP_KEY` (required by Compose Laravel containers) |
+| Database | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` |
 | Cache & Queue | `REDIS_HOST`, `REDIS_PORT` |
 | Go Services | `PAYMENT_ORCHESTRATOR_PORT`, `WEBHOOK_ENGINE_PORT`, `RISK_ENGINE_PORT` |
 | Circuit breaker | `CIRCUIT_FAILURE_THRESHOLD` (default 3), `CIRCUIT_SUCCESS_THRESHOLD` (default 1), `CIRCUIT_HALF_OPEN_MAX_PROBES` (default 1), `CIRCUIT_RESET_TIMEOUT` (default `30s`) |
@@ -309,7 +316,7 @@ Key environment variables in `.env`:
 | Risk engine | `RISK_FINGERPRINT_SECRET` (required, at least 32 bytes), `RISK_FINGERPRINT_SECRET_PREVIOUS` (optional rotation), `RISK_VELOCITY_LIMIT`, `RISK_VELOCITY_WINDOW`, `RISK_DUPLICATE_WINDOW`, `RISK_MAX_IP_ENTRIES`, `RISK_MAX_FINGERPRINT_ENTRIES` |
 | Frontend | `VITE_API_BASE_URL` |
 
-Generate the internal service secret and webhook state key with `openssl rand -hex 32`. Put them in `INTERNAL_LARAVEL_SERVICE_SECRET` and `WEBHOOK_STATE_KEY`. Docker Compose hands the service secret to each Go service as `laravel-core=<secret>`, and refuses to start the stack while those values or the database passwords are missing from `.env`. `.env.example` is for local Compose only. Production must replace the sample database passwords and set `APP_ENV=production`.
+Generate the internal service secret and webhook state key with `openssl rand -hex 32`. Put them in `INTERNAL_LARAVEL_SERVICE_SECRET` and `WEBHOOK_STATE_KEY`. Docker Compose hands the service secret to each Go service as `laravel-core=<secret>`, and refuses to start the stack while `APP_KEY`, those values, or the database passwords are missing from `.env`. `.env.example` is for local Compose only. Production must replace the sample database passwords and set `APP_ENV=production`.
 
 When running Laravel outside Docker, also configure `apps/backend/laravel-core/.env` with your local MySQL credentials.
 

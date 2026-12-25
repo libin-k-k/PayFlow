@@ -34,6 +34,8 @@ jobs:
       - name: Validate docker-compose.yml
         run: |
           cp .env.example .env
+          APP_KEY="base64:$(openssl rand -base64 32)"
+          sed -i "s|^APP_KEY=.*|APP_KEY=${APP_KEY}|" .env
           docker compose config -q
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
 
