@@ -41,7 +41,7 @@ export function PaymentsPage() {
   }, [statusFilter])
 
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader
         title="Payments"
         description="Inspect payment attempts, provider references, and authoritative lifecycle states."

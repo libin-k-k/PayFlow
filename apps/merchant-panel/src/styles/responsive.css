@@ -1,10 +1,30 @@
-@media (max-width: 1024px) {
+@media (max-width: 1100px) {
   .pf-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .pf-main {
-    padding: 24px;
+    padding: 28px 24px 36px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pf-auth-page {
+    grid-template-columns: 1fr;
+  }
+
+  .pf-auth-hero {
+    min-height: 220px;
+    padding: 28px 24px;
+  }
+
+  .pf-auth-hero-title {
+    font-size: 1.75rem;
+    margin-top: 18px;
+  }
+
+  .pf-split-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -14,15 +34,34 @@
   }
 
   .pf-sidebar {
+    position: sticky;
+    top: 0;
+    left: auto;
+    bottom: auto;
     width: 100%;
+    height: auto;
+    overflow: visible;
     border-right: none;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-sidebar-border);
   }
 
   .pf-nav {
     flex-direction: row;
     overflow-x: auto;
-    padding: 8px 12px;
+    overflow-y: hidden;
+    padding: 10px 12px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--color-sidebar-fade) 16px,
+      var(--color-sidebar-fade) calc(100% - 16px),
+      transparent
+    );
+    scrollbar-width: none;
+  }
+
+  .pf-nav::-webkit-scrollbar {
+    display: none;
   }
 
   .pf-nav-link {
@@ -30,10 +69,20 @@
   }
 
   .pf-main {
-    padding: 16px;
+    margin-left: 0;
+    padding: 20px 16px 28px;
   }
 
   .pf-metrics-grid {
     grid-template-columns: 1fr;
+  }
+
+  .pf-page-title {
+    font-size: 1.4rem;
+  }
+
+  .pf-section-header {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

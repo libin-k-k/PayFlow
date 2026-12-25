@@ -1,13 +1,15 @@
 interface PageHeaderProps {
   title: string
   description: string
+  kicker?: string
 }
 
-export function PageHeader({ title, description }: PageHeaderProps) {
+export function PageHeader({ title, description, kicker = 'Merchant workspace' }: PageHeaderProps) {
   return (
-    <div className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-      <p className="mt-1 text-sm text-slate-600">{description}</p>
+    <div className="pf-page-header">
+      <p className="pf-page-kicker">{kicker}</p>
+      <h1 className="pf-page-title">{title}</h1>
+      <p className="pf-page-desc">{description}</p>
     </div>
   )
 }

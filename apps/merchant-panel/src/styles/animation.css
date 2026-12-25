@@ -1,7 +1,12 @@
-.pf-nav-link,
-.pf-btn,
-.pf-filter-chip {
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+@keyframes pf-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes pf-pulse {
@@ -14,21 +19,34 @@
   }
 }
 
+.pf-nav-link,
+.pf-btn,
+.pf-filter-chip,
+.pf-input,
+.pf-table tbody tr td {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
 .pf-skeleton {
   animation: pf-pulse 1.4s ease-in-out infinite;
   background-color: var(--color-bg-subtle);
-  border-radius: 6px;
+  border-radius: 8px;
   height: 20px;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pf-page,
   .pf-nav-link,
   .pf-btn,
-  .pf-filter-chip {
-    transition: none;
-  }
-
+  .pf-filter-chip,
+  .pf-input,
+  .pf-table tbody tr td,
   .pf-skeleton {
     animation: none;
+    transition: none;
   }
 }

@@ -36,7 +36,7 @@ export function DashboardPage() {
   }, [])
 
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader
         title="Merchant Dashboard"
         description="Live overview of captured payment volume, pending settlements, and recent activity."
@@ -51,7 +51,7 @@ export function DashboardPage() {
       {isLoading || !data ? (
         <div className="pf-metrics-grid">
           {[1, 2, 3, 4].map((item) => (
-            <div key={item} className="pf-card">
+            <div key={item} className="pf-card pf-metric-card">
               <div className="pf-skeleton" />
             </div>
           ))}
@@ -59,26 +59,26 @@ export function DashboardPage() {
       ) : (
         <>
           <div className="pf-metrics-grid">
-            <div className="pf-card">
+            <div className="pf-card pf-metric-card">
               <p className="pf-metric-label">Captured Volume</p>
               <p className="pf-metric-value">
                 {formatMinorAmount(data.metrics.gross_volume_minor, data.currency)}
               </p>
-              <p className="pf-metric-sub">Authoritative MySQL ledger total</p>
+              <p className="pf-metric-sub">Captured payment volume from MySQL</p>
             </div>
-            <div className="pf-card">
+            <div className="pf-card pf-metric-card">
               <p className="pf-metric-label">Captured Payments</p>
               <p className="pf-metric-value">{data.metrics.captured_payments_count}</p>
               <p className="pf-metric-sub">Out of {data.metrics.total_payments_count} total attempts</p>
             </div>
-            <div className="pf-card">
+            <div className="pf-card pf-metric-card">
               <p className="pf-metric-label">Pending Settlements</p>
               <p className="pf-metric-value">
                 {formatMinorAmount(data.metrics.pending_settlement_minor, data.currency)}
               </p>
               <p className="pf-metric-sub">Net payable after platform fees</p>
             </div>
-            <div className="pf-card">
+            <div className="pf-card pf-metric-card">
               <p className="pf-metric-label">Capture Success Rate</p>
               <p className="pf-metric-value">{formatBasisPoints(data.metrics.success_rate_bps)}</p>
               <p className="pf-metric-sub">Across all seeded payment methods</p>

@@ -4,11 +4,16 @@ import type {
   AuthUser,
   CreatedApiKeyRecord,
   DashboardData,
+  DisputeRecord,
   HealthStatus,
+  LedgerBalance,
+  LedgerEntryRecord,
   LoginPayload,
   MerchantProfile,
   OrderRecord,
   PaymentRecord,
+  ReconciliationRunRecord,
+  RefundRecord,
   SettlementRecord,
 } from '../types'
 
@@ -131,6 +136,26 @@ export async function revokeApiKey(id: string): Promise<ApiKeyRecord> {
   return requestJson<ApiKeyRecord>(`/merchant/api-keys/${encodeURIComponent(id)}/revoke`, {
     method: 'POST',
   })
+}
+
+export async function fetchRefunds(): Promise<{ items: RefundRecord[] }> {
+  return requestJson<{ items: RefundRecord[] }>('/merchant/refunds')
+}
+
+export async function fetchDisputes(): Promise<{ items: DisputeRecord[] }> {
+  return requestJson<{ items: DisputeRecord[] }>('/merchant/disputes')
+}
+
+export async function fetchLedgerBalance(): Promise<LedgerBalance> {
+  return requestJson<LedgerBalance>('/merchant/ledger/balance')
+}
+
+export async function fetchLedgerEntries(): Promise<{ items: LedgerEntryRecord[] }> {
+  return requestJson<{ items: LedgerEntryRecord[] }>('/merchant/ledger/entries')
+}
+
+export async function fetchReconciliationRuns(): Promise<{ items: ReconciliationRunRecord[] }> {
+  return requestJson<{ items: ReconciliationRunRecord[] }>('/merchant/reconciliation/runs')
 }
 
 export async function fetchMerchantProfile(): Promise<MerchantProfile> {

@@ -35,7 +35,7 @@ export function OrdersPage() {
   }, [])
 
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader
         title="Orders"
         description="Track merchant orders linked to payment attempts."

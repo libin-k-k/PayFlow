@@ -10,8 +10,12 @@ body {
   padding: 0;
   background-color: var(--color-bg-app);
   color: var(--color-text-primary);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.pf-page {
+  animation: pf-fade-up 280ms ease-out;
 }
 
 /* App Shell */
@@ -22,109 +26,237 @@ body {
 }
 
 .pf-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 40;
   display: flex;
   flex-direction: column;
-  width: 260px;
-  flex-shrink: 0;
-  background-color: var(--color-bg-surface);
-  border-right: 1px solid var(--color-border);
+  width: 272px;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--color-sidebar);
+  color: var(--color-sidebar-text);
+  border-right: 1px solid var(--color-sidebar-border);
 }
 
 .pf-brand-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--color-border);
+  min-height: 72px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--color-sidebar-border);
+}
+
+.pf-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pf-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background-color: var(--color-accent);
+  color: var(--color-sidebar);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .pf-brand-title {
-  font-size: 1.125rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-primary);
+  letter-spacing: -0.03em;
+  color: var(--color-sidebar-text);
 }
 
 .pf-brand-tag {
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 600;
-  padding: 2px 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 9px;
   border-radius: 9999px;
-  background-color: var(--color-primary-soft);
-  color: var(--color-primary-text);
+  background-color: var(--color-sidebar-active);
+  color: var(--color-accent);
 }
 
 .pf-merchant-meta {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--color-border);
-  background-color: var(--color-bg-subtle);
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--color-sidebar-border);
 }
 
 .pf-merchant-name {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-text-primary);
+  color: var(--color-sidebar-text);
   margin: 0;
 }
 
 .pf-merchant-sub {
   font-size: 0.75rem;
-  color: var(--color-text-muted);
-  margin: 2px 0 0;
+  color: var(--color-sidebar-muted);
+  margin: 4px 0 0;
 }
 
 .pf-nav {
   flex: 1;
-  padding: 12px;
+  min-height: 0;
+  padding: 14px 8px 14px 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    var(--color-sidebar-fade) 14px,
+    var(--color-sidebar-fade) calc(100% - 14px),
+    transparent
+  );
+}
+
+.pf-sidebar:hover .pf-nav,
+.pf-nav:focus-within {
+  scrollbar-color: var(--color-sidebar-scroll-thumb) transparent;
+}
+
+.pf-nav::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pf-nav::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.pf-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pf-nav::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.pf-sidebar:hover .pf-nav::-webkit-scrollbar-thumb,
+.pf-nav:focus-within::-webkit-scrollbar-thumb {
+  background-color: var(--color-sidebar-scroll-thumb);
+}
+
+.pf-nav::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-sidebar-scroll-thumb-hover);
 }
 
 .pf-nav-link {
   display: block;
-  padding: 9px 12px;
-  border-radius: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 500;
   text-decoration: none;
-  color: var(--color-text-secondary);
+  color: var(--color-sidebar-muted);
 }
 
 .pf-nav-link:hover {
-  background-color: var(--color-bg-subtle);
-  color: var(--color-text-primary);
+  background-color: var(--color-sidebar-hover);
+  color: var(--color-sidebar-text);
 }
 
 .pf-nav-link--active {
-  background-color: var(--color-primary-soft);
-  color: var(--color-primary-text);
+  background-color: var(--color-sidebar-active);
+  color: var(--color-accent);
   font-weight: 600;
 }
 
 .pf-sidebar-footer {
-  padding: 16px 20px;
-  border-top: 1px solid var(--color-border);
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--color-sidebar-border);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   font-size: 0.75rem;
-  color: var(--color-text-muted);
+  color: var(--color-sidebar-muted);
+}
+
+.pf-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pf-footer-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pf-main {
   flex: 1;
   min-width: 0;
-  padding: 32px;
+  margin-left: 272px;
+  padding: 36px 40px 48px;
+}
+
+/* Page Header */
+.pf-page-header {
+  margin-bottom: 28px;
+}
+
+.pf-page-kicker {
+  margin: 0 0 8px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.pf-page-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-text-primary);
+}
+
+.pf-page-desc {
+  margin: 8px 0 0;
+  max-width: 640px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
 }
 
 /* Cards & Metrics */
 .pf-card {
   background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 20px;
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 16px;
+}
+
+.pf-card--empty {
+  border-style: dashed;
+  box-shadow: none;
+  padding: 36px 24px;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
 }
 
 .pf-metrics-grid {
@@ -134,27 +266,62 @@ body {
   margin-bottom: 24px;
 }
 
+.pf-metric-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.pf-metric-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background-color: var(--color-accent);
+}
+
 .pf-metric-label {
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.6875rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   color: var(--color-text-muted);
   margin: 0;
 }
 
 .pf-metric-value {
-  font-size: 1.5rem;
+  font-size: 1.625rem;
   font-weight: 700;
+  letter-spacing: -0.03em;
   color: var(--color-text-primary);
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   font-variant-numeric: tabular-nums;
 }
 
 .pf-metric-sub {
   font-size: 0.75rem;
   color: var(--color-text-muted);
-  margin: 4px 0 0;
+  margin: 6px 0 0;
+}
+
+.pf-split-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pf-detail-list {
+  margin: 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pf-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
 }
 
 /* Tables */
@@ -171,21 +338,26 @@ body {
 
 .pf-table th {
   text-align: left;
-  padding: 10px 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  padding: 12px 14px;
+  font-size: 0.6875rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
 }
 
 .pf-table td {
-  padding: 12px;
+  padding: 14px;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-primary);
   vertical-align: middle;
+  white-space: nowrap;
+}
+
+.pf-table tbody tr:hover td {
+  background-color: var(--color-bg-subtle);
 }
 
 .pf-table tr:last-child td {
@@ -193,7 +365,7 @@ body {
 }
 
 .pf-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.8125rem;
 }
 
@@ -208,7 +380,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: 9999px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -274,12 +446,14 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: 9px 16px;
+  border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 600;
+  font-family: inherit;
   border: 1px solid transparent;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .pf-btn:disabled {
@@ -316,8 +490,12 @@ body {
 }
 
 .pf-btn--sm {
-  padding: 5px 10px;
+  padding: 6px 11px;
   font-size: 0.75rem;
+}
+
+.pf-btn--block {
+  width: 100%;
 }
 
 .pf-filter-bar {
@@ -328,26 +506,27 @@ body {
 }
 
 .pf-filter-chip {
-  padding: 6px 12px;
+  padding: 7px 13px;
   border-radius: 9999px;
   border: 1px solid var(--color-border-strong);
   background-color: var(--color-bg-surface);
   color: var(--color-text-secondary);
   font-size: 0.75rem;
   font-weight: 600;
+  font-family: inherit;
   cursor: pointer;
 }
 
 .pf-filter-chip--active {
-  background-color: var(--color-primary-soft);
+  background-color: var(--color-primary);
   border-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
 }
 
 /* Alerts & Banners */
 .pf-alert {
-  padding: 12px 16px;
-  border-radius: 8px;
+  padding: 13px 16px;
+  border-radius: 12px;
   font-size: 0.875rem;
   margin-bottom: 16px;
 }
@@ -362,23 +541,90 @@ body {
   color: var(--color-success-text);
 }
 
+.pf-secret-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pf-secret-value {
+  margin: 10px 0 0;
+  word-break: break-all;
+}
+
 /* Auth Page */
 .pf-auth-page {
   min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(280px, 1.05fr) minmax(320px, 0.95fr);
+  background-color: var(--color-bg-auth);
+}
+
+.pf-auth-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px;
+  color: var(--color-sidebar-text);
+}
+
+.pf-auth-hero-copy {
+  max-width: 420px;
+}
+
+.pf-auth-hero-title {
+  margin: 28px 0 12px;
+  font-size: 2.25rem;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+
+.pf-auth-hero-text {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-sidebar-muted);
+}
+
+.pf-auth-hero-foot {
+  font-size: 0.8125rem;
+  color: var(--color-sidebar-muted);
+}
+
+.pf-auth-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 32px 24px;
   background-color: var(--color-bg-app);
 }
 
 .pf-auth-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border);
-  border-radius: 14px;
-  padding: 28px;
+  border-radius: 20px;
+  padding: 32px;
+  box-shadow: var(--shadow-card);
+}
+
+.pf-auth-heading {
+  margin: 0 0 8px;
+  font-size: 1.375rem;
+  letter-spacing: -0.03em;
+}
+
+.pf-auth-demo {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pf-auth-demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .pf-field {
@@ -396,17 +642,19 @@ body {
 
 .pf-input {
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
   border: 1px solid var(--color-border-strong);
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
   font-size: 0.875rem;
+  font-family: inherit;
 }
 
 .pf-input:focus {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus);
 }
 
 /* Modal */
@@ -423,11 +671,12 @@ body {
 
 .pf-modal {
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 24px;
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: var(--shadow-modal);
 }
 
 .pf-modal-actions {
@@ -439,14 +688,16 @@ body {
 
 .pf-section-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .pf-section-title {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--color-text-primary);
   margin: 0;
 }
@@ -454,4 +705,13 @@ body {
 .pf-muted {
   color: var(--color-text-muted);
   font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.pf-stack-sm {
+  margin-top: 8px;
+}
+
+.pf-form {
+  margin-top: 16px;
 }

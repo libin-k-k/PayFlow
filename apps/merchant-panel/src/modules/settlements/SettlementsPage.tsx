@@ -35,7 +35,7 @@ export function SettlementsPage() {
   }, [])
 
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader
         title="Settlements"
         description="Settlement batches, platform fee deductions, and simulated bank payout references."

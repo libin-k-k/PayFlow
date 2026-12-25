@@ -69,7 +69,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader
         title="Settings"
         description="View merchant account details and update business contact information."
@@ -92,35 +92,35 @@ export function SettingsPage() {
           <div className="pf-skeleton" />
         </div>
       ) : profile ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="pf-split-grid">
           <div className="pf-card">
             <h2 className="pf-section-title">Account Summary</h2>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex items-center justify-between">
+            <dl className="pf-detail-list">
+              <div className="pf-detail-row">
                 <dt className="pf-muted">Merchant Code</dt>
                 <dd className="pf-mono">{profile.code}</dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="pf-detail-row">
                 <dt className="pf-muted">Legal Name</dt>
                 <dd>{profile.legal_name ?? profile.business_name}</dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="pf-detail-row">
                 <dt className="pf-muted">Account Status</dt>
                 <dd>
                   <StatusBadge status={profile.status} />
                 </dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="pf-detail-row">
                 <dt className="pf-muted">KYC Status</dt>
                 <dd>
                   <StatusBadge status={profile.kyc_status} />
                 </dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="pf-detail-row">
                 <dt className="pf-muted">Settlement Currency</dt>
                 <dd className="pf-mono">{profile.currency}</dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="pf-detail-row">
                 <dt className="pf-muted">Settlement Cycle</dt>
                 <dd className="pf-mono">{profile.settlement_cycle}</dd>
               </div>
@@ -129,7 +129,7 @@ export function SettingsPage() {
 
           <div className="pf-card">
             <h2 className="pf-section-title">Business Profile</h2>
-            <form className="mt-4" onSubmit={handleSubmit} noValidate>
+            <form className="pf-form" onSubmit={handleSubmit} noValidate>
               {validationError && (
                 <div className="pf-alert pf-alert--error" role="alert">
                   {validationError}

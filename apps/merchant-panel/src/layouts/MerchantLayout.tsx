@@ -26,11 +26,19 @@ export function MerchantLayout() {
     navigate('/login', { replace: true })
   }
 
+  const healthLabel =
+    apiStatus === 'online' ? 'ONLINE' : apiStatus === 'offline' ? 'OFFLINE' : 'CHECKING'
+
   return (
     <div className="pf-shell">
       <aside className="pf-sidebar">
         <div className="pf-brand-bar">
-          <span className="pf-brand-title">PayFlow</span>
+          <div className="pf-brand">
+            <span className="pf-brand-mark" aria-hidden="true">
+              PF
+            </span>
+            <span className="pf-brand-title">PayFlow</span>
+          </div>
           <span className="pf-brand-tag">Merchant</span>
         </div>
 
@@ -59,15 +67,13 @@ export function MerchantLayout() {
         </nav>
 
         <div className="pf-sidebar-footer">
-          <div className="flex items-center justify-between gap-2">
+          <div className="pf-footer-row">
             <span>API Core</span>
-            <StatusBadge
-              status={apiStatus === 'online' ? 'ACTIVE' : apiStatus === 'offline' ? 'FAILED' : 'PENDING'}
-            />
+            <StatusBadge status={healthLabel} />
           </div>
           {user && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate">{user.email}</span>
+            <div className="pf-footer-row">
+              <span className="pf-footer-email">{user.email}</span>
               <button
                 type="button"
                 className="pf-btn pf-btn--secondary pf-btn--sm"

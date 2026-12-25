@@ -121,3 +121,60 @@ export interface CreatedApiKeyRecord {
   status: string
   created_at: string | null
 }
+
+export interface RefundRecord {
+  id: string
+  payment_id: string
+  refund_reference: string
+  amount_minor: number
+  currency: string
+  status: string
+  reason: string | null
+  processed_at: string | null
+  created_at: string | null
+}
+
+export interface DisputeRecord {
+  id: string
+  payment_id: string
+  dispute_reference: string
+  amount_minor: number
+  currency: string
+  reason: string
+  status: string
+  evidence_notes: string | null
+  resolved_at: string | null
+  created_at: string | null
+}
+
+export interface LedgerBalance {
+  currency: string
+  credits_minor: number
+  debits_minor: number
+  available_balance_minor: number
+}
+
+export interface LedgerEntryRecord {
+  id: string
+  ledger_transaction_id: string
+  account_code: string | null
+  account_name: string | null
+  direction: string
+  amount_minor: number
+  currency: string
+  reference_type: string | null
+  reference_id: string | null
+  description: string | null
+  created_at: string | null
+}
+
+export interface ReconciliationRunRecord {
+  id: string
+  provider_name: string
+  matched_count: number
+  mismatched_count: number
+  missing_in_provider_count: number
+  missing_in_payflow_count: number
+  status: string
+  executed_at: string | null
+}

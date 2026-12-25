@@ -113,7 +113,7 @@ export function DevelopersPage() {
   }
 
   return (
-    <div>
+    <div className="pf-page">
       <div className="pf-section-header">
         <PageHeader
           title="Developers & API Keys"
@@ -147,7 +147,7 @@ export function DevelopersPage() {
         <div className="pf-alert pf-alert--success" role="status">
           <div className="pf-section-header">
             <strong>New API key created: {createdKey.name}</strong>
-            <div className="flex gap-2">
+            <div className="pf-secret-actions">
               <button
                 type="button"
                 className="pf-btn pf-btn--secondary pf-btn--sm"
@@ -164,8 +164,8 @@ export function DevelopersPage() {
               </button>
             </div>
           </div>
-          <p className="pf-mono mt-1 break-all">{createdKey.secret_key}</p>
-          <p className="pf-muted mt-1">
+          <p className="pf-mono pf-secret-value">{createdKey.secret_key}</p>
+          <p className="pf-muted pf-stack-sm">
             Store this secret safely now. You will not be able to view it again after dismissing this message.
           </p>
         </div>
@@ -223,10 +223,10 @@ export function DevelopersPage() {
             <h2 id="create-key-title" className="pf-section-title">
               Create API Key
             </h2>
-            <p className="pf-muted mt-2">
+            <p className="pf-muted pf-stack-sm">
               Generate a new merchant API key for server-to-server integration.
             </p>
-            <form className="mt-4" onSubmit={handleCreateSubmit} noValidate>
+            <form className="pf-form" onSubmit={handleCreateSubmit} noValidate>
               {validationError && (
                 <div className="pf-alert pf-alert--error" role="alert">
                   {validationError}
@@ -294,7 +294,7 @@ export function DevelopersPage() {
             <h2 id="revoke-title" className="pf-section-title">
               Revoke API Key?
             </h2>
-            <p className="pf-muted mt-2">
+            <p className="pf-muted pf-stack-sm">
               Revoking <strong>{pendingRevoke.name}</strong> (<span className="pf-mono">{pendingRevoke.key_prefix}***</span>)
               immediately blocks any requests using this key. This action cannot be undone.
             </p>

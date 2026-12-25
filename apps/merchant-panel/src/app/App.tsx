@@ -17,7 +17,7 @@ function ProtectedRoutes() {
 
   if (isLoading) {
     return (
-      <div className="pf-auth-page">
+      <div className="pf-auth-panel">
         <div className="pf-auth-card">
           <p className="pf-muted">Loading merchant session...</p>
         </div>
