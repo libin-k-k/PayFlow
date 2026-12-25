@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\AttachRequestId;
 use App\Http\Middleware\ResolveMerchantContext;
+use App\Shared\Exceptions\UpstreamRejectedException;
+use App\Shared\Exceptions\UpstreamServiceUnavailableException;
 use App\Shared\Support\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -29,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             AttachRequestId::class,
         ]);
+        $middleware->throttleApi();
 
         $middleware->alias([
             'merchant.context' => ResolveMerchantContext::class,
@@ -45,6 +48,25 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api/*')) {
                 return null;
+            }
+
+            if ($e instanceof UpstreamRejectedException) {
+                return ApiResponse::error(
+                    $e->errorCode,
+                    $e->getMessage(),
+                    $request,
+                    $e->httpStatus,
+                );
+            }
+
+            if ($e instanceof UpstreamServiceUnavailableException) {
+                // Details stay in the logs. Clients only learn that the service is unavailable.
+                return ApiResponse::error(
+                    'UPSTREAM_UNAVAILABLE',
+                    'An internal service is temporarily unavailable.',
+                    $request,
+                    503,
+                );
             }
 
             if ($e instanceof ValidationException) {

@@ -13,9 +13,15 @@ use Laravel\Passport\AccessToken;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Token;
+use Spatie\Permission\Models\Permission;
 
 class AuthController extends Controller
 {
+    /**
+     * Roles that may sign in without a merchant link (control panel operators).
+     */
+    private const PLATFORM_ROLES = ['super_admin', 'platform_ops', 'platform_viewer'];
+
     public function __construct(
         private readonly ClientRepository $clients,
     ) {}
@@ -42,7 +48,7 @@ class AuthController extends Controller
         }
 
         $merchant = $user->merchants->first();
-        if ($merchant === null && ! $user->hasRole('super_admin', 'api')) {
+        if ($merchant === null && ! $user->hasAnyRole(self::PLATFORM_ROLES)) {
             return ApiResponse::error(
                 'MERCHANT_NOT_ASSIGNED',
                 'No merchant account is linked to this user.',
@@ -120,8 +126,32 @@ class AuthController extends Controller
             'email' => $user->email,
             'role' => $user->roles->first()?->name ?? ($merchant?->pivot->role ?? 'user'),
             'roles' => $user->getRoleNames()->values()->all(),
+            'permissions' => $this->permissionNames($user),
             'is_super_admin' => $user->hasRole('super_admin', 'api'),
         ];
+    }
+
+    /**
+     * Super Admin bypasses Spatie checks, so every api-guard permission is listed for it.
+     *
+     * @return list<string>
+     */
+    private function permissionNames(User $user): array
+    {
+        if ($user->hasRole('super_admin', 'api')) {
+            return Permission::query()
+                ->where('guard_name', 'api')
+                ->orderBy('name')
+                ->pluck('name')
+                ->values()
+                ->all();
+        }
+
+        return $user->getAllPermissions()
+            ->pluck('name')
+            ->sort()
+            ->values()
+            ->all();
     }
 
     private function formatMerchant(Merchant $merchant): array

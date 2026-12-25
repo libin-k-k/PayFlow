@@ -81,4 +81,23 @@ class AuthenticationApiTest extends TestCase
         $this->getJson('/api/v1/auth/me')->assertUnauthorized();
         $this->getJson('/api/v1/merchant/profile')->assertUnauthorized();
     }
+
+    public function test_login_is_rate_limited_after_repeated_failures(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => 'merchant@acme.test',
+                'password' => 'WrongPassword@123',
+            ])->assertUnauthorized();
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'merchant@acme.test',
+            'password' => 'WrongPassword@123',
+        ])
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'TOO_MANY_REQUESTS');
+    }
 }

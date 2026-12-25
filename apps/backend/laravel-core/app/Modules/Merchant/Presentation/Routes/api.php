@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Merchant\Presentation\Controllers\MerchantPortalController;
+use App\Modules\Merchant\Presentation\Controllers\WebhookEndpointController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('merchant')->middleware(['auth:api', 'merchant.context'])->group(function (): void {
@@ -18,5 +19,14 @@ Route::prefix('merchant')->middleware(['auth:api', 'merchant.context'])->group(f
             ->middleware('permission:api_keys.create,api');
         Route::post('/{id}/revoke', [MerchantPortalController::class, 'revokeApiKey'])
             ->middleware('permission:api_keys.revoke,api');
+    });
+
+    Route::prefix('webhook-endpoint')->group(function (): void {
+        Route::get('/', [WebhookEndpointController::class, 'show'])
+            ->middleware('permission:webhooks.view,api');
+        Route::put('/', [WebhookEndpointController::class, 'upsert'])
+            ->middleware('permission:webhooks.manage,api');
+        Route::post('/rotate-secret', [WebhookEndpointController::class, 'rotateSecret'])
+            ->middleware('permission:webhooks.manage,api');
     });
 });

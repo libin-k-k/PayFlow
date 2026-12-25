@@ -20,6 +20,9 @@ class OutboxEvent extends Model
         'payload',
         'status',
         'attempts',
+        'available_at',
+        'claimed_at',
+        'last_error',
         'published_at',
     ];
 
@@ -28,6 +31,8 @@ class OutboxEvent extends Model
         return [
             'payload' => 'array',
             'attempts' => 'integer',
+            'available_at' => 'datetime',
+            'claimed_at' => 'datetime',
             'published_at' => 'datetime',
         ];
     }

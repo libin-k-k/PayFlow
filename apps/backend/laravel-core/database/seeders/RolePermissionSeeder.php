@@ -30,7 +30,15 @@ class RolePermissionSeeder extends Seeder
             'api_keys.create',
             'api_keys.revoke',
             'merchant.profile.update',
+            'webhooks.view',
+            'webhooks.manage',
+            'platform.merchants.view',
             'platform.merchants.manage',
+            'platform.payments.view',
+            'platform.providers.view',
+            'platform.webhooks.view',
+            'platform.webhooks.manage',
+            'platform.risk.evaluate',
             'platform.audit.view',
         ];
 
@@ -48,7 +56,23 @@ class RolePermissionSeeder extends Seeder
                 'orders.view',
                 'settlements.view',
                 'disputes.manage',
+                'platform.merchants.view',
                 'platform.merchants.manage',
+                'platform.payments.view',
+                'platform.providers.view',
+                'platform.webhooks.view',
+                'platform.webhooks.manage',
+                'platform.risk.evaluate',
+                'platform.audit.view',
+            ],
+            // Read-only operators: can inspect merchants, payments, providers, and
+            // webhooks, but cannot change merchant status or replay events.
+            'platform_viewer' => [
+                'dashboard.view',
+                'platform.merchants.view',
+                'platform.payments.view',
+                'platform.providers.view',
+                'platform.webhooks.view',
                 'platform.audit.view',
             ],
             'merchant_owner' => [
@@ -66,6 +90,8 @@ class RolePermissionSeeder extends Seeder
                 'api_keys.create',
                 'api_keys.revoke',
                 'merchant.profile.update',
+                'webhooks.view',
+                'webhooks.manage',
             ],
             'merchant_finance' => [
                 'dashboard.view',
@@ -86,6 +112,8 @@ class RolePermissionSeeder extends Seeder
                 'api_keys.view',
                 'api_keys.create',
                 'api_keys.revoke',
+                'webhooks.view',
+                'webhooks.manage',
             ],
             'merchant_viewer' => [
                 'dashboard.view',

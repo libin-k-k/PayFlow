@@ -11,6 +11,8 @@ class DatabaseSeeder extends Seeder
 
     /**
      * Seed the application's database.
+     *
+     * Demo merchants and operators are skipped in production.
      */
     public function run(): void
     {
@@ -18,7 +20,13 @@ class DatabaseSeeder extends Seeder
             PassportClientSeeder::class,
             RolePermissionSeeder::class,
             SuperAdminSeeder::class,
-            MerchantDemoSeeder::class,
         ]);
+
+        if (! app()->environment('production')) {
+            $this->call([
+                PlatformOperatorSeeder::class,
+                MerchantDemoSeeder::class,
+            ]);
+        }
     }
 }
