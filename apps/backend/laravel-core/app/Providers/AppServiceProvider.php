@@ -64,5 +64,10 @@ class AppServiceProvider extends ServiceProvider
         if (strlen($password) < 12 || in_array(strtolower($password), $weak, true)) {
             throw new \RuntimeException('Production database password is missing or too weak.');
         }
+
+        $redisPassword = (string) config('database.redis.default.password');
+        if (strlen($redisPassword) < 12 || in_array(strtolower($redisPassword), ['', 'null', 'secret', 'password', 'redis'], true)) {
+            throw new \RuntimeException('Production Redis password is missing or too weak.');
+        }
     }
 }
