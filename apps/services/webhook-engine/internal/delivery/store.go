@@ -1,10 +1,16 @@
 package delivery
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,9 +22,22 @@ const (
 	StatusDelivered      = "DELIVERED"
 	StatusDeadLettered   = "DEAD_LETTERED"
 	StatusAccepted       = "ACCEPTED"
+
+	EndpointActive   = "ACTIVE"
+	EndpointDisabled = "DISABLED"
+
+	snapshotMagic     = "PFWH1"
+	minStateKeyLength = 32
 )
 
-var ErrStoreClosed = errors.New("webhook store is closed")
+var (
+	ErrStoreClosed       = errors.New("webhook store is closed")
+	ErrEndpointNotFound  = errors.New("webhook endpoint not found")
+	ErrEndpointForbidden = errors.New("webhook endpoint does not belong to merchant")
+	ErrArbitraryTarget   = errors.New("dispatch must not include target_url or secret")
+	ErrStateKeyRequired  = errors.New("WEBHOOK_STATE_KEY is required")
+	ErrStateKeyWeak      = errors.New("WEBHOOK_STATE_KEY is too weak")
+)
 
 // Record is the durable delivery state for one event_id.
 // Secret is stored so a worker can sign retries after a restart.
@@ -47,6 +66,17 @@ type Record struct {
 	DeadAt        time.Time       `json:"dead_at,omitempty"`
 }
 
+// Endpoint is a merchant-owned webhook destination registered by Laravel.
+// Secret stays in the store and is never returned from inspection APIs.
+type Endpoint struct {
+	ID         string    `json:"id"`
+	MerchantID string    `json:"merchant_id"`
+	URL        string    `json:"url"`
+	Secret     string    `json:"secret"`
+	Status     string    `json:"status"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
 func (r Record) clone() Record {
 	out := r
 	if r.Payload != nil {
@@ -70,7 +100,8 @@ func (r Record) due(now time.Time) bool {
 	}
 }
 
-// Store persists webhook delivery state. Claim must be atomic for a given event_id.
+// Store persists webhook delivery state and registered endpoints.
+// Claim must be atomic for a given event_id.
 type Store interface {
 	Claim(rec Record) (existing Record, claimed bool, err error)
 	Get(eventID string) (Record, bool, error)
@@ -78,18 +109,24 @@ type Store interface {
 	Save(rec Record) error
 	ListDLQ() ([]Record, error)
 	BeginReplay(eventID string, now time.Time) (Record, error)
+	PutEndpoint(ep Endpoint) error
+	GetEndpoint(id string) (Endpoint, bool, error)
 	Close() error
 }
 
 type memoryStore struct {
-	mu      sync.Mutex
-	records map[string]Record
-	closed  bool
-	persist func(map[string]Record) error
+	mu        sync.Mutex
+	records   map[string]Record
+	endpoints map[string]Endpoint
+	closed    bool
+	persist   func(fileSnapshot) error
 }
 
 func NewMemoryStore() Store {
-	return &memoryStore{records: make(map[string]Record)}
+	return &memoryStore{
+		records:   make(map[string]Record),
+		endpoints: make(map[string]Endpoint),
+	}
 }
 
 func (s *memoryStore) Claim(rec Record) (Record, bool, error) {
@@ -204,6 +241,26 @@ func (s *memoryStore) BeginReplay(eventID string, now time.Time) (Record, error)
 	return rec.clone(), nil
 }
 
+func (s *memoryStore) PutEndpoint(ep Endpoint) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return ErrStoreClosed
+	}
+	s.endpoints[ep.ID] = ep
+	return s.flushLocked()
+}
+
+func (s *memoryStore) GetEndpoint(id string) (Endpoint, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return Endpoint{}, false, ErrStoreClosed
+	}
+	ep, ok := s.endpoints[id]
+	return ep, ok, nil
+}
+
 func (s *memoryStore) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -215,20 +272,40 @@ func (s *memoryStore) flushLocked() error {
 	if s.persist == nil {
 		return nil
 	}
-	snapshot := make(map[string]Record, len(s.records))
-	for id, rec := range s.records {
-		snapshot[id] = rec.clone()
+	snap := fileSnapshot{
+		Records:   make(map[string]Record, len(s.records)),
+		Endpoints: make(map[string]Endpoint, len(s.endpoints)),
 	}
-	return s.persist(snapshot)
+	for id, rec := range s.records {
+		snap.Records[id] = rec.clone()
+	}
+	for id, ep := range s.endpoints {
+		snap.Endpoints[id] = ep
+	}
+	return s.persist(snap)
 }
 
 type fileSnapshot struct {
-	Records map[string]Record `json:"records"`
+	Records   map[string]Record   `json:"records"`
+	Endpoints map[string]Endpoint `json:"endpoints,omitempty"`
 }
 
 // OpenFileStore loads durable delivery state from path.
-// The file contains webhook signing secrets and is written with mode 0600.
+// Tests may use this unencrypted opener. The running service encrypts the file.
 func OpenFileStore(path string) (Store, error) {
+	return openFileStore(path, nil)
+}
+
+// OpenEncryptedFileStore writes AES-GCM snapshots. The file contains webhook
+// signing secrets and is written with mode 0600.
+func OpenEncryptedFileStore(path string, key []byte) (Store, error) {
+	if err := validateStateKey(string(key)); err != nil {
+		return nil, err
+	}
+	return openFileStore(path, key)
+}
+
+func openFileStore(path string, key []byte) (Store, error) {
 	if path == "" {
 		return nil, errors.New("webhook state path is required")
 	}
@@ -236,31 +313,47 @@ func OpenFileStore(path string) (Store, error) {
 		return nil, err
 	}
 
-	store := &memoryStore{records: make(map[string]Record)}
+	store := &memoryStore{
+		records:   make(map[string]Record),
+		endpoints: make(map[string]Endpoint),
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	if len(raw) > 0 {
+		plain, err := decodeSnapshot(raw, key)
+		if err != nil {
+			return nil, err
+		}
 		var snap fileSnapshot
-		if err := json.Unmarshal(raw, &snap); err != nil {
+		if err := json.Unmarshal(plain, &snap); err != nil {
 			return nil, err
 		}
 		for id, rec := range snap.Records {
 			store.records[id] = rec.clone()
 		}
+		for id, ep := range snap.Endpoints {
+			store.endpoints[id] = ep
+		}
 	}
 
-	store.persist = func(records map[string]Record) error {
-		return writeSnapshot(path, records)
+	store.persist = func(snap fileSnapshot) error {
+		return writeSnapshot(path, snap, key)
 	}
 	return store, nil
 }
 
-func writeSnapshot(path string, records map[string]Record) error {
-	payload, err := json.Marshal(fileSnapshot{Records: records})
+func writeSnapshot(path string, snap fileSnapshot, key []byte) error {
+	payload, err := json.Marshal(snap)
 	if err != nil {
 		return err
+	}
+	if len(key) > 0 {
+		payload, err = sealSnapshot(key, payload)
+		if err != nil {
+			return err
+		}
 	}
 	tmp := path + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
@@ -281,11 +374,81 @@ func writeSnapshot(path string, records map[string]Record) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	return os.Rename(tmp, path)
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600)
 }
 
-// OpenStoreFromEnv opens the durable file store used by the running service.
-// Production refuses to start without WEBHOOK_STATE_PATH.
+func decodeSnapshot(raw, key []byte) ([]byte, error) {
+	if len(raw) > 0 && raw[0] == '{' {
+		return raw, nil
+	}
+	if len(key) == 0 {
+		return nil, errors.New("encrypted webhook state requires WEBHOOK_STATE_KEY")
+	}
+	return openSnapshot(key, raw)
+}
+
+func sealSnapshot(key, plain []byte) ([]byte, error) {
+	gcm, err := snapshotGCM(key)
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return nil, err
+	}
+	sealed := gcm.Seal(nil, nonce, plain, nil)
+	out := make([]byte, 0, len(snapshotMagic)+len(nonce)+len(sealed))
+	out = append(out, snapshotMagic...)
+	out = append(out, nonce...)
+	out = append(out, sealed...)
+	return out, nil
+}
+
+func openSnapshot(key, raw []byte) ([]byte, error) {
+	if !strings.HasPrefix(string(raw), snapshotMagic) {
+		return nil, errors.New("webhook state file is corrupt")
+	}
+	gcm, err := snapshotGCM(key)
+	if err != nil {
+		return nil, err
+	}
+	rest := raw[len(snapshotMagic):]
+	if len(rest) < gcm.NonceSize() {
+		return nil, errors.New("webhook state file is corrupt")
+	}
+	nonce, sealed := rest[:gcm.NonceSize()], rest[gcm.NonceSize():]
+	plain, err := gcm.Open(nil, nonce, sealed, nil)
+	if err != nil {
+		return nil, errors.New("webhook state file could not be decrypted")
+	}
+	return plain, nil
+}
+
+func snapshotGCM(key []byte) (cipher.AEAD, error) {
+	sum := sha256.Sum256(key)
+	block, err := aes.NewCipher(sum[:])
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
+}
+
+func validateStateKey(key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return ErrStateKeyRequired
+	}
+	if len(key) < minStateKeyLength || strings.HasPrefix(strings.ToLower(key), "change-me") {
+		return ErrStateKeyWeak
+	}
+	return nil
+}
+
+// OpenStoreFromEnv opens the durable encrypted file store used by the running service.
+// Production also refuses to start without WEBHOOK_STATE_PATH.
 func OpenStoreFromEnv(getenv func(string) string) (Store, error) {
 	path := getenv("WEBHOOK_STATE_PATH")
 	if path == "" {
@@ -294,5 +457,9 @@ func OpenStoreFromEnv(getenv func(string) string) (Store, error) {
 		}
 		path = "data/webhook-state.json"
 	}
-	return OpenFileStore(path)
+	key := strings.TrimSpace(getenv("WEBHOOK_STATE_KEY"))
+	if err := validateStateKey(key); err != nil {
+		return nil, err
+	}
+	return OpenEncryptedFileStore(path, []byte(key))
 }

@@ -58,6 +58,7 @@ func TestSensitiveRoutesRequireAuthentication(t *testing.T) {
 	}{
 		{http.MethodGet, "/v1/webhooks/dlq", nil},
 		{http.MethodPost, "/v1/webhooks/dispatch", []byte(`{"event_id":"e1"}`)},
+		{http.MethodPut, "/v1/webhooks/endpoints/mwe_1", []byte(`{"merchant_id":"mch_01"}`)},
 		{http.MethodPost, "/v1/webhooks/dlq/e1/replay", nil},
 	}
 	for _, tc := range cases {
@@ -148,9 +149,9 @@ func TestStaleTimestampIsRejected(t *testing.T) {
 
 func TestTamperedBodyIsRejected(t *testing.T) {
 	h := newSecuredHandler(t)
-	signedBody := []byte(`{"event_id":"evt_a","target_url":"https://hooks.example.com/a","secret":"s"}`)
+	signedBody := []byte(`{"event_id":"evt_a","merchant_id":"mch_01","endpoint_id":"mwe_01"}`)
 	req := signedRequest(t, http.MethodPost, "/v1/webhooks/dispatch", "laravel-core", testCoreSecret, signedBody)
-	req.Body = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"event_id":"evt_a","target_url":"https://evil.example.com/a","secret":"s"}`)).Body
+	req.Body = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"event_id":"evt_a","merchant_id":"mch_01","endpoint_id":"mwe_evil"}`)).Body
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -174,12 +175,11 @@ func TestOversizedBodyIsRejected(t *testing.T) {
 func TestDispatchRejectsUnsafeTargetWithGenericMessage(t *testing.T) {
 	h := newSecuredHandler(t)
 	body, _ := json.Marshal(map[string]string{
-		"event_id":   "evt_ssrf_http",
-		"event_type": "payment.captured",
-		"target_url": "http://169.254.169.254/latest/meta-data/",
-		"secret":     "whsec_long_enough_for_test_value_123",
+		"merchant_id": "mch_01",
+		"url":         "http://169.254.169.254/latest/meta-data/",
+		"secret":      "whsec_long_enough_for_test_value_123",
 	})
-	req := signedRequest(t, http.MethodPost, "/v1/webhooks/dispatch", "laravel-core", testCoreSecret, body)
+	req := signedRequest(t, http.MethodPut, "/v1/webhooks/endpoints/mwe_ssrf", "laravel-core", testCoreSecret, body)
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -188,6 +188,26 @@ func TestDispatchRejectsUnsafeTargetWithGenericMessage(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "169.254") {
 		t.Fatalf("error response must not echo the blocked address: %s", rec.Body.String())
+	}
+}
+
+func TestDispatchRejectsCallerSuppliedTargetAndSecret(t *testing.T) {
+	h := newSecuredHandler(t)
+	body, _ := json.Marshal(map[string]string{
+		"event_id":    "evt_arbitrary",
+		"merchant_id": "mch_01",
+		"endpoint_id": "mwe_01",
+		"target_url":  "https://evil.example.com/hook",
+		"secret":      "whsec_attacker",
+	})
+	req := signedRequest(t, http.MethodPost, "/v1/webhooks/dispatch", "laravel-core", testCoreSecret, body)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for caller-supplied target, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "ARBITRARY_TARGET_REJECTED") {
+		t.Fatalf("expected ARBITRARY_TARGET_REJECTED, got %s", rec.Body.String())
 	}
 }
 

@@ -25,3 +25,16 @@ func closeEngine(t *testing.T, engine *delivery.Engine) {
 	t.Helper()
 	t.Cleanup(func() { _ = engine.Close() })
 }
+
+func registerLocalEndpoint(t *testing.T, engine *delivery.Engine, id, merchantID, url, secret string) {
+	t.Helper()
+	if err := engine.RegisterEndpoint(delivery.Endpoint{
+		ID:         id,
+		MerchantID: merchantID,
+		URL:        url,
+		Secret:     secret,
+		Status:     delivery.EndpointActive,
+	}); err != nil {
+		t.Fatalf("register endpoint: %v", err)
+	}
+}

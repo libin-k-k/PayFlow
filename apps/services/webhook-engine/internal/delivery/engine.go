@@ -26,9 +26,10 @@ const (
 type WebhookEvent struct {
 	EventID       string          `json:"event_id"`
 	MerchantID    string          `json:"merchant_id"`
+	EndpointID    string          `json:"endpoint_id,omitempty"`
 	EventType     string          `json:"event_type"`
-	TargetURL     string          `json:"target_url"`
-	Secret        string          `json:"secret"`
+	TargetURL     string          `json:"target_url,omitempty"`
+	Secret        string          `json:"secret,omitempty"`
 	Payload       json.RawMessage `json:"payload"`
 	RequestID     string          `json:"request_id,omitempty"`
 	CorrelationID string          `json:"correlation_id,omitempty"`
@@ -149,6 +150,51 @@ func (e *Engine) ValidateTarget(raw string) error {
 	return e.outbound.ValidateTargetURL(raw)
 }
 
+// RegisterEndpoint stores a merchant-owned destination pushed by Laravel.
+// Dispatch later resolves URL and secret from this record.
+func (e *Engine) RegisterEndpoint(ep Endpoint) error {
+	if ep.ID == "" || ep.MerchantID == "" || ep.URL == "" || ep.Secret == "" {
+		return errors.New("endpoint id, merchant_id, url, and secret are required")
+	}
+	if ep.Status == "" {
+		ep.Status = EndpointActive
+	}
+	if ep.Status != EndpointActive && ep.Status != EndpointDisabled {
+		return errors.New("endpoint status must be ACTIVE or DISABLED")
+	}
+	if err := e.outbound.ValidateTargetURL(ep.URL); err != nil {
+		return err
+	}
+	ep.UpdatedAt = time.Now().UTC()
+	return e.store.PutEndpoint(ep)
+}
+
+// AcceptRegistered resolves a trusted endpoint, then accepts the event.
+// Callers must not supply target_url or secret.
+func (e *Engine) AcceptRegistered(event WebhookEvent) (DeliveryResult, error) {
+	if event.TargetURL != "" || event.Secret != "" {
+		return DeliveryResult{}, ErrArbitraryTarget
+	}
+	if event.EventID == "" || event.MerchantID == "" || event.EndpointID == "" {
+		return DeliveryResult{}, errors.New("event_id, merchant_id, and endpoint_id are required")
+	}
+
+	ep, ok, err := e.store.GetEndpoint(event.EndpointID)
+	if err != nil {
+		return DeliveryResult{}, err
+	}
+	if !ok || ep.Status != EndpointActive {
+		return DeliveryResult{}, ErrEndpointNotFound
+	}
+	if ep.MerchantID != event.MerchantID {
+		return DeliveryResult{}, ErrEndpointForbidden
+	}
+
+	event.TargetURL = ep.URL
+	event.Secret = ep.Secret
+	return e.Accept(event)
+}
+
 // Accept validates and durably claims the event, then returns without waiting
 // for merchant delivery. Duplicate event IDs do not start a second delivery.
 func (e *Engine) Accept(event WebhookEvent) (DeliveryResult, error) {
@@ -161,10 +207,14 @@ func (e *Engine) Accept(event WebhookEvent) (DeliveryResult, error) {
 	if len(payload) == 0 {
 		payload = json.RawMessage(`{}`)
 	}
+	endpointID := event.EndpointID
+	if endpointID == "" {
+		endpointID = event.TargetURL
+	}
 	rec := Record{
 		EventID:       event.EventID,
 		MerchantID:    event.MerchantID,
-		EndpointID:    event.TargetURL,
+		EndpointID:    endpointID,
 		EventType:     event.EventType,
 		TargetURL:     event.TargetURL,
 		Secret:        event.Secret,
@@ -249,6 +299,7 @@ func (e *Engine) ListDLQ() []DeadLetterEvent {
 			Event: WebhookEvent{
 				EventID:       rec.EventID,
 				MerchantID:    rec.MerchantID,
+				EndpointID:    rec.EndpointID,
 				EventType:     rec.EventType,
 				TargetURL:     rec.TargetURL,
 				Payload:       rec.Payload,

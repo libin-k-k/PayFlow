@@ -11,14 +11,21 @@ import (
 	"github.com/payflow/webhook-engine/internal/security"
 )
 
-// callerLaravelCore is the only internal service allowed to dispatch webhooks,
-// read the DLQ, or replay events.
+// callerLaravelCore is the only internal service allowed to register endpoints,
+// dispatch webhooks, read the DLQ, or replay events.
 const callerLaravelCore = "laravel-core"
 
 type HealthResponse struct {
 	Service   string `json:"service"`
 	Status    string `json:"status"`
 	Timestamp string `json:"timestamp"`
+}
+
+type endpointRegistration struct {
+	MerchantID string `json:"merchant_id"`
+	URL        string `json:"url"`
+	Secret     string `json:"secret"`
+	Status     string `json:"status"`
 }
 
 // NewHTTPHandler builds the webhook-engine router. Without a configured
@@ -40,6 +47,43 @@ func NewHTTPHandler(engine *delivery.Engine, cfg security.HTTPConfig) http.Handl
 		})
 	})
 
+	mux.Handle("PUT /v1/webhooks/endpoints/{endpoint_id}", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		endpointID := r.PathValue("endpoint_id")
+		var body endpointRegistration
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"code":    "INVALID_PAYLOAD",
+				"message": "Invalid JSON webhook endpoint registration.",
+			})
+			return
+		}
+		if endpointID == "" || body.MerchantID == "" || body.URL == "" || body.Secret == "" {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
+				"code":    "VALIDATION_ERROR",
+				"message": "endpoint_id, merchant_id, url, and secret are required.",
+			})
+			return
+		}
+		if err := engine.RegisterEndpoint(delivery.Endpoint{
+			ID:         endpointID,
+			MerchantID: body.MerchantID,
+			URL:        body.URL,
+			Secret:     body.Secret,
+			Status:     body.Status,
+		}); err != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
+				"code":    "TARGET_URL_NOT_ALLOWED",
+				"message": "url must be an HTTPS URL to a public host.",
+			})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{
+			"id":          endpointID,
+			"merchant_id": body.MerchantID,
+			"status":      firstNonEmpty(body.Status, delivery.EndpointActive),
+		})
+	})))
+
 	mux.Handle("POST /v1/webhooks/dispatch", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var event delivery.WebhookEvent
 		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
@@ -49,18 +93,17 @@ func NewHTTPHandler(engine *delivery.Engine, cfg security.HTTPConfig) http.Handl
 			})
 			return
 		}
-		if event.EventID == "" || event.TargetURL == "" || event.Secret == "" {
+		if event.TargetURL != "" || event.Secret != "" {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
-				"code":    "VALIDATION_ERROR",
-				"message": "event_id, target_url, and secret are required.",
+				"code":    "ARBITRARY_TARGET_REJECTED",
+				"message": "Dispatch must use a registered endpoint_id. Do not send target_url or secret.",
 			})
 			return
 		}
-		// Do not echo the policy reason: it would help an attacker map internal networks.
-		if err := engine.ValidateTarget(event.TargetURL); err != nil {
+		if event.EventID == "" || event.MerchantID == "" || event.EndpointID == "" {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
-				"code":    "TARGET_URL_NOT_ALLOWED",
-				"message": "target_url must be an HTTPS URL to a public host.",
+				"code":    "VALIDATION_ERROR",
+				"message": "event_id, merchant_id, and endpoint_id are required.",
 			})
 			return
 		}
@@ -68,12 +111,30 @@ func NewHTTPHandler(engine *delivery.Engine, cfg security.HTTPConfig) http.Handl
 			event.RequestID = r.Header.Get("X-Request-ID")
 		}
 
-		res, err := engine.Accept(event)
+		res, err := engine.AcceptRegistered(event)
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{
-				"code":    "DISPATCH_FAILED",
-				"message": "Webhook dispatch could not be accepted.",
-			})
+			switch {
+			case errors.Is(err, delivery.ErrArbitraryTarget):
+				writeJSON(w, http.StatusUnprocessableEntity, map[string]string{
+					"code":    "ARBITRARY_TARGET_REJECTED",
+					"message": "Dispatch must use a registered endpoint_id. Do not send target_url or secret.",
+				})
+			case errors.Is(err, delivery.ErrEndpointNotFound):
+				writeJSON(w, http.StatusNotFound, map[string]string{
+					"code":    "ENDPOINT_NOT_FOUND",
+					"message": "Registered webhook endpoint was not found.",
+				})
+			case errors.Is(err, delivery.ErrEndpointForbidden):
+				writeJSON(w, http.StatusForbidden, map[string]string{
+					"code":    "ENDPOINT_FORBIDDEN",
+					"message": "Webhook endpoint does not belong to this merchant.",
+				})
+			default:
+				writeJSON(w, http.StatusInternalServerError, map[string]string{
+					"code":    "DISPATCH_FAILED",
+					"message": "Webhook dispatch could not be accepted.",
+				})
+			}
 			return
 		}
 		writeJSON(w, deliveryStatusCode(res.Status), res)
@@ -117,6 +178,15 @@ func NewHTTPHandler(engine *delivery.Engine, cfg security.HTTPConfig) http.Handl
 	})))
 
 	return security.CORS(cfg.AllowedOrigins)(mux)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func deliveryStatusCode(status string) int {

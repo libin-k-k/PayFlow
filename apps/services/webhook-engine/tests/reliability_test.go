@@ -201,6 +201,7 @@ func TestHTTPDispatchReturnsAcceptedWithoutWaiting(t *testing.T) {
 
 	engine := newLocalTestEngine()
 	closeEngine(t, engine)
+	registerLocalEndpoint(t, engine, "mwe_async", "mch_01", target.URL, "whsec_async")
 	secrets, err := security.ParseServiceClients("laravel-core=" + testCoreSecret)
 	if err != nil {
 		t.Fatalf("parse clients: %v", err)
@@ -210,11 +211,11 @@ func TestHTTPDispatchReturnsAcceptedWithoutWaiting(t *testing.T) {
 	})
 
 	body, _ := json.Marshal(delivery.WebhookEvent{
-		EventID:   "evt_async_001",
-		EventType: "payment.captured",
-		TargetURL: target.URL,
-		Secret:    "whsec_async",
-		Payload:   json.RawMessage(`{"ok":true}`),
+		EventID:    "evt_async_001",
+		MerchantID: "mch_01",
+		EndpointID: "mwe_async",
+		EventType:  "payment.captured",
+		Payload:    json.RawMessage(`{"ok":true}`),
 	})
 	req := signedRequest(t, http.MethodPost, "/v1/webhooks/dispatch", "laravel-core", testCoreSecret, body)
 	rec := httptest.NewRecorder()
@@ -271,10 +272,20 @@ func TestProductionRequiresStatePath(t *testing.T) {
 		if key == "APP_ENV" {
 			return "production"
 		}
+		if key == "WEBHOOK_STATE_KEY" {
+			return "webhook_state_key_for_tests_0123456789"
+		}
 		return ""
 	})
 	if err == nil {
 		t.Fatal("production must require WEBHOOK_STATE_PATH")
+	}
+}
+
+func TestStoreRequiresStateKey(t *testing.T) {
+	_, err := delivery.OpenStoreFromEnv(func(string) string { return "" })
+	if err == nil {
+		t.Fatal("running service must require WEBHOOK_STATE_KEY")
 	}
 }
 
