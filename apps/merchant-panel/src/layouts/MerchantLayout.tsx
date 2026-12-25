@@ -34,9 +34,7 @@ export function MerchantLayout() {
       <aside className="pf-sidebar">
         <div className="pf-brand-bar">
           <div className="pf-brand">
-            <span className="pf-brand-mark" aria-hidden="true">
-              PF
-            </span>
+            <img className="pf-brand-mark" src="/logo.png" alt="" />
             <span className="pf-brand-title">PayFlow</span>
           </div>
           <span className="pf-brand-tag">Merchant</span>

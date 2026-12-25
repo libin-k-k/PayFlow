@@ -42,9 +42,7 @@ export function LoginPage() {
     <div className="pf-auth-page">
       <section className="pf-auth-hero">
         <div className="pf-brand">
-          <span className="pf-brand-mark" aria-hidden="true">
-            PF
-          </span>
+          <img className="pf-brand-mark" src="/logo.png" alt="" />
           <span className="pf-brand-title">PayFlow</span>
         </div>
         <div className="pf-auth-hero-copy">

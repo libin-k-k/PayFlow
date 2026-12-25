@@ -57,17 +57,11 @@ body {
 }
 
 .pf-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background-color: var(--color-accent);
-  color: var(--color-sidebar);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  object-fit: cover;
 }
 
 .pf-brand-title {
