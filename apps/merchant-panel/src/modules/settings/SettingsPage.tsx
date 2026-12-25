@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { StatusBadge } from '../../components/StatusBadge'
 import { fetchMerchantProfile, updateMerchantProfile } from '../../services/api'
@@ -14,23 +14,31 @@ export function SettingsPage() {
   const [validationError, setValidationError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
-  const loadProfile = useCallback(async () => {
-    try {
-      const data = await fetchMerchantProfile()
-      setProfile(data)
-      setBusinessName(data.business_name)
-      setEmail(data.email ?? '')
-      setErrorMessage(null)
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to load merchant profile.')
-    } finally {
-      setIsLoading(false)
+  useEffect(() => {
+    let cancelled = false
+    fetchMerchantProfile()
+      .then((data) => {
+        if (!cancelled) {
+          setProfile(data)
+          setBusinessName(data.business_name)
+          setEmail(data.email ?? '')
+          setErrorMessage(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to load merchant profile.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
     }
   }, [])
-
-  useEffect(() => {
-    void loadProfile()
-  }, [loadProfile])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

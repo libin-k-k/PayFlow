@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { fetchAuditLogs } from '../../services/api'
 import type { AuditLogRecord, PaginationMeta } from '../../types'
@@ -11,29 +11,32 @@ export function AuditLogsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const result = await fetchAuditLogs({ page, per_page: 25, signal })
-      setItems(result.items)
-      setPagination(result.pagination)
-      setErrorMessage(null)
-    } catch (err) {
-      if (signal?.aborted) {
-        return
-      }
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to load audit logs.')
-    } finally {
-      if (!signal?.aborted) {
-        setIsLoading(false)
-      }
-    }
-  }, [page])
-
   useEffect(() => {
     const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
+    let cancelled = false
+    fetchAuditLogs({ page, per_page: 25, signal: controller.signal })
+      .then((result) => {
+        if (!cancelled) {
+          setItems(result.items)
+          setPagination(result.pagination)
+          setErrorMessage(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled && !controller.signal.aborted) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to load audit logs.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [page])
 
   return (
     <div className="pf-page">

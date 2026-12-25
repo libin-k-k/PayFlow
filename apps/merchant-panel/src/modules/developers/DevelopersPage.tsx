@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { StatusBadge } from '../../components/StatusBadge'
 import { createApiKey, fetchApiKeys, revokeApiKey } from '../../services/api'
@@ -21,21 +21,29 @@ export function DevelopersPage() {
   const [createdKey, setCreatedKey] = useState<CreatedApiKeyRecord | null>(null)
   const [copiedSecret, setCopiedSecret] = useState(false)
 
-  const loadKeys = useCallback(async () => {
-    try {
-      const res = await fetchApiKeys()
-      setItems(res.items)
-      setErrorMessage(null)
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to load API keys.')
-    } finally {
-      setIsLoading(false)
+  useEffect(() => {
+    let cancelled = false
+    fetchApiKeys()
+      .then((res) => {
+        if (!cancelled) {
+          setItems(res.items)
+          setErrorMessage(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to load API keys.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
     }
   }, [])
-
-  useEffect(() => {
-    void loadKeys()
-  }, [loadKeys])
 
   async function handleCreateSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { StatusBadge } from '../../components/StatusBadge'
 import { fetchPayments } from '../../services/api'
@@ -15,37 +15,37 @@ export function TransactionsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const load = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        const result = await fetchPayments({
-          status: statusFilter === 'ALL' ? undefined : statusFilter,
-          page,
-          per_page: 25,
-          signal,
-        })
-        setItems(result.items)
-        setPagination(result.pagination)
-        setErrorMessage(null)
-      } catch (err) {
-        if (signal?.aborted) {
-          return
-        }
-        setErrorMessage(err instanceof Error ? err.message : 'Failed to load payments.')
-      } finally {
-        if (!signal?.aborted) {
-          setIsLoading(false)
-        }
-      }
-    },
-    [page, statusFilter],
-  )
-
   useEffect(() => {
     const controller = new AbortController()
-    void load(controller.signal)
-    return () => controller.abort()
-  }, [load])
+    let cancelled = false
+    fetchPayments({
+      status: statusFilter === 'ALL' ? undefined : statusFilter,
+      page,
+      per_page: 25,
+      signal: controller.signal,
+    })
+      .then((result) => {
+        if (!cancelled) {
+          setItems(result.items)
+          setPagination(result.pagination)
+          setErrorMessage(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled && !controller.signal.aborted) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to load payments.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [page, statusFilter])
 
   return (
     <div className="pf-page">

@@ -19,56 +19,64 @@ export function DashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController()
+    let cancelled = false
 
-    async function load() {
+    async function loadTotals(): Promise<DashboardMetric[]> {
       const next: DashboardMetric[] = []
 
-      try {
-        if (canViewMerchants) {
-          const merchants = await fetchMerchants({ per_page: 1, signal: controller.signal })
-          const active = await fetchMerchants({
-            status: 'ACTIVE',
-            per_page: 1,
-            signal: controller.signal,
-          })
-          next.push({
-            label: 'Merchants',
-            value: String(merchants.pagination.total),
-            hint: `${active.pagination.total} currently ACTIVE`,
-          })
-        }
+      if (canViewMerchants) {
+        const merchants = await fetchMerchants({ per_page: 1, signal: controller.signal })
+        const active = await fetchMerchants({
+          status: 'ACTIVE',
+          per_page: 1,
+          signal: controller.signal,
+        })
+        next.push({
+          label: 'Merchants',
+          value: String(merchants.pagination.total),
+          hint: `${active.pagination.total} currently ACTIVE`,
+        })
+      }
 
-        if (canViewPayments) {
-          const payments = await fetchPayments({ per_page: 1, signal: controller.signal })
-          const captured = await fetchPayments({
-            status: 'CAPTURED',
-            per_page: 1,
-            signal: controller.signal,
-          })
-          next.push({
-            label: 'Payments',
-            value: String(payments.pagination.total),
-            hint: `${captured.pagination.total} CAPTURED`,
-          })
-        }
+      if (canViewPayments) {
+        const payments = await fetchPayments({ per_page: 1, signal: controller.signal })
+        const captured = await fetchPayments({
+          status: 'CAPTURED',
+          per_page: 1,
+          signal: controller.signal,
+        })
+        next.push({
+          label: 'Payments',
+          value: String(payments.pagination.total),
+          hint: `${captured.pagination.total} CAPTURED`,
+        })
+      }
 
-        if (!controller.signal.aborted) {
+      return next
+    }
+
+    loadTotals()
+      .then((next) => {
+        if (!cancelled) {
           setMetrics(next)
           setErrorMessage(null)
         }
-      } catch (err) {
-        if (!controller.signal.aborted) {
+      })
+      .catch((err) => {
+        if (!cancelled && !controller.signal.aborted) {
           setErrorMessage(err instanceof Error ? err.message : 'Failed to load dashboard totals.')
         }
-      } finally {
-        if (!controller.signal.aborted) {
+      })
+      .finally(() => {
+        if (!cancelled) {
           setIsLoading(false)
         }
-      }
-    }
+      })
 
-    void load()
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
   }, [canViewMerchants, canViewPayments])
 
   return (

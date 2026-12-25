@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { StatusBadge } from '../../components/StatusBadge'
 import {
@@ -21,22 +21,30 @@ export function WebhooksPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const data = await fetchWebhookEndpoint()
-      setEndpoint(data)
-      setUrl(data?.url ?? '')
-      setErrorMessage(null)
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to load webhook endpoint.')
-    } finally {
-      setIsLoading(false)
+  useEffect(() => {
+    let cancelled = false
+    fetchWebhookEndpoint()
+      .then((data) => {
+        if (!cancelled) {
+          setEndpoint(data)
+          setUrl(data?.url ?? '')
+          setErrorMessage(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to load webhook endpoint.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
     }
   }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
