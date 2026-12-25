@@ -3,6 +3,7 @@ package infrastructure
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -50,6 +51,22 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator) http.Handler
 			"service":   "payment-orchestrator",
 			"providers": orch.ProviderStates(),
 		})
+	})
+
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		_, _ = fmt.Fprintln(w, "# HELP payflow_orchestrator_up Service health indicator.")
+		_, _ = fmt.Fprintln(w, "# TYPE payflow_orchestrator_up gauge")
+		_, _ = fmt.Fprintln(w, "payflow_orchestrator_up 1")
+		_, _ = fmt.Fprintln(w, "# HELP payflow_orchestrator_circuit_open Circuit breaker open state (1=OPEN, 0=CLOSED/HALF_OPEN).")
+		_, _ = fmt.Fprintln(w, "# TYPE payflow_orchestrator_circuit_open gauge")
+		for provider, state := range orch.ProviderStates() {
+			openVal := 0
+			if state == resilience.StateOpen {
+				openVal = 1
+			}
+			_, _ = fmt.Fprintf(w, "payflow_orchestrator_circuit_open{provider=%q} %d\n", provider, openVal)
+		}
 	})
 
 	mux.HandleFunc("POST /v1/payments/process", func(w http.ResponseWriter, r *http.Request) {
