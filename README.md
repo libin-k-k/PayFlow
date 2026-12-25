@@ -137,7 +137,12 @@ cd apps/control-panel && npm install && npm run dev
 - `GET http://localhost:8000/api/v1/merchant/profile` - Authenticated merchant profile details
 - `PATCH http://localhost:8000/api/v1/merchant/profile` - Update merchant business name and contact email
 - `GET http://localhost:8000/api/v1/merchant/payments` - Tenant-scoped payments list (`?status=CAPTURED`)
+- `POST http://localhost:8000/api/v1/merchant/payments` - Create payment with `Idempotency-Key` header
+- `GET http://localhost:8000/api/v1/merchant/payments/{id}` - Payment details and status history
+- `POST http://localhost:8000/api/v1/merchant/payments/{id}/transition` - Validated payment state transition
 - `GET http://localhost:8000/api/v1/merchant/orders` - Tenant-scoped orders list
+- `POST http://localhost:8000/api/v1/merchant/orders` - Create a tenant-scoped order
+- `GET http://localhost:8000/api/v1/merchant/orders/{id}` - Single order details
 - `GET http://localhost:8000/api/v1/merchant/settlements` - Tenant-scoped settlement batches
 - `GET http://localhost:8000/api/v1/merchant/api-keys` - Tenant-scoped API key metadata
 - `POST http://localhost:8000/api/v1/merchant/api-keys` - Create a merchant API key (returns secret once)

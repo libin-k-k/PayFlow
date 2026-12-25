@@ -57,7 +57,12 @@ All merchant endpoints derive `merchant_id` from the authenticated user's linked
 | `GET` | `/merchant/profile` | `dashboard.view` | Read authenticated merchant profile |
 | `PATCH` | `/merchant/profile` | `merchant.profile.update` | Update `business_name` and contact `email` |
 | `GET` | `/merchant/payments` | `payments.view` | Tenant-scoped payments list (`?status=CAPTURED`) |
+| `POST` | `/merchant/payments` | `payments.create` | Create payment (`Idempotency-Key` header required) |
+| `GET` | `/merchant/payments/{id}` | `payments.view` | Get payment details and `status_history` |
+| `POST` | `/merchant/payments/{id}/transition` | `payments.manage` | Apply a validated payment state transition |
 | `GET` | `/merchant/orders` | `orders.view` | Tenant-scoped orders list |
+| `POST` | `/merchant/orders` | `orders.create` | Create a tenant-scoped order |
+| `GET` | `/merchant/orders/{id}` | `orders.view` | Get a single merchant order |
 | `GET` | `/merchant/settlements` | `settlements.view` | Tenant-scoped settlement batches |
 | `GET` | `/merchant/api-keys` | `api_keys.view` | List merchant API key metadata (no secrets) |
 | `POST` | `/merchant/api-keys` | `api_keys.create` | Create API key (returns `secret_key` once) |

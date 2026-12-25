@@ -1,0 +1,214 @@
+openapi: 3.1.0
+info:
+  title: PayFlow Financial Core API
+  version: 1.0.0
+  description: Merchant authentication, orders, idempotent payments, and payment state transitions.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Laravel Core API
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    EnvelopeMeta:
+      type: object
+      properties:
+        request_id:
+          type: string
+    ErrorEnvelope:
+      type: object
+      required: [success, error, meta]
+      properties:
+        success:
+          type: boolean
+          const: false
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+        meta:
+          $ref: '#/components/schemas/EnvelopeMeta'
+    CreateOrderRequest:
+      type: object
+      required: [merchant_order_id, amount_minor, currency]
+      properties:
+        merchant_order_id:
+          type: string
+          minLength: 2
+          maxLength: 100
+        amount_minor:
+          type: integer
+          minimum: 100
+          description: Amount in integer minor units (e.g. paise)
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: INR
+        customer_email:
+          type: string
+          format: email
+        description:
+          type: string
+          maxLength: 255
+    CreatePaymentRequest:
+      type: object
+      required: [order_id, payment_method, provider_name]
+      properties:
+        order_id:
+          type: string
+        payment_method:
+          type: string
+          enum: [CARD, UPI, NETBANKING, WALLET]
+        provider_name:
+          type: string
+          example: razorpay_sim
+    TransitionPaymentRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [CREATED, PROCESSING, AUTHORIZED, CAPTURED, FAILED, CANCELLED, UNKNOWN, PENDING, EXPIRED]
+        provider_reference:
+          type: string
+        reason:
+          type: string
+paths:
+  /health:
+    get:
+      summary: Service health check
+      responses:
+        '200':
+          description: Service is healthy
+  /auth/login:
+    post:
+      summary: Merchant or super admin login
+      responses:
+        '200':
+          description: Passport Bearer token issued
+        '401':
+          description: Invalid credentials
+        '403':
+          description: Merchant not assigned or suspended
+  /merchant/orders:
+    get:
+      summary: List merchant orders
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Tenant-scoped orders list
+    post:
+      summary: Create a merchant order
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Order created
+        '409':
+          description: Duplicate merchant_order_id
+  /merchant/orders/{id}:
+    get:
+      summary: Get a single merchant order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Order details
+        '404':
+          description: Order not found
+  /merchant/payments:
+    get:
+      summary: List merchant payments
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Tenant-scoped payments list
+    post:
+      summary: Create a payment (idempotent)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentRequest'
+      responses:
+        '201':
+          description: Payment created or replayed
+        '400':
+          description: Missing Idempotency-Key header
+        '404':
+          description: Order not found for merchant
+        '409':
+          description: Idempotency-Key reused with different payload
+  /merchant/payments/{id}:
+    get:
+      summary: Get payment details with status history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment and status history
+        '404':
+          description: Payment not found
+  /merchant/payments/{id}/transition:
+    post:
+      summary: Apply a validated payment state transition
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionPaymentRequest'
+      responses:
+        '200':
+          description: Payment transitioned
+        '404':
+          description: Payment not found
+        '422':
+          description: Invalid payment state transition
