@@ -267,7 +267,7 @@ func TestSignatureReplayWindow(t *testing.T) {
 	}
 }
 
-func TestProductionRequiresStatePath(t *testing.T) {
+func TestProductionRequiresRedis(t *testing.T) {
 	_, err := delivery.OpenStoreFromEnv(func(key string) string {
 		if key == "APP_ENV" {
 			return "production"
@@ -278,7 +278,7 @@ func TestProductionRequiresStatePath(t *testing.T) {
 		return ""
 	})
 	if err == nil {
-		t.Fatal("production must require WEBHOOK_STATE_PATH")
+		t.Fatal("production must require REDIS_HOST")
 	}
 }
 

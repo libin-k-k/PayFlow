@@ -26,6 +26,7 @@ services:
       - redis_data:/data
     networks:
       - payflow-data
+      - payflow-internal
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -143,6 +144,9 @@ services:
       APP_ENV: ${APP_ENV:-local}
       WEBHOOK_STATE_PATH: /var/lib/payflow/webhook/state.json
       WEBHOOK_STATE_KEY: ${WEBHOOK_STATE_KEY:?WEBHOOK_STATE_KEY must be set in .env}
+      WEBHOOK_STATE_KEY_PREVIOUS: ${WEBHOOK_STATE_KEY_PREVIOUS:-}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     ports:
       - "127.0.0.1:8082:8082"
     volumes:

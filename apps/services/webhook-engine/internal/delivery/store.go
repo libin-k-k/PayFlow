@@ -477,18 +477,11 @@ func validateStateKey(key string) error {
 	return nil
 }
 
-// OpenStoreFromEnv opens the durable encrypted file store used by the running service.
-// Production also refuses to start without WEBHOOK_STATE_PATH.
-// WEBHOOK_STATE_KEY_PREVIOUS may decrypt an existing snapshot during key rotation.
-// New writes always use the current key.
+// OpenStoreFromEnv opens the durable encrypted store used by the running service.
+// When REDIS_HOST is set, state is shared through Redis so more than one
+// webhook-engine instance can claim the same event safely. Production requires
+// Redis. Local tests may still use the encrypted file store.
 func OpenStoreFromEnv(getenv func(string) string) (Store, error) {
-	path := getenv("WEBHOOK_STATE_PATH")
-	if path == "" {
-		if getenv("APP_ENV") == "production" {
-			return nil, errors.New("WEBHOOK_STATE_PATH is required in production")
-		}
-		path = "data/webhook-state.json"
-	}
 	key := strings.TrimSpace(getenv("WEBHOOK_STATE_KEY"))
 	if err := validateStateKey(key); err != nil {
 		return nil, err
@@ -500,6 +493,22 @@ func OpenStoreFromEnv(getenv func(string) string) (Store, error) {
 			return nil, ErrStateKeyPreviousInvalid
 		}
 		previousKey = []byte(previous)
+	}
+
+	if addr := redisAddrFromEnv(getenv); addr != "" {
+		password := getenv("REDIS_PASSWORD")
+		if getenv("APP_ENV") == "production" && strings.TrimSpace(password) == "" {
+			return nil, errors.New("REDIS_PASSWORD is required in production")
+		}
+		return OpenRedisStore(addr, password, []byte(key), previousKey)
+	}
+	if getenv("APP_ENV") == "production" {
+		return nil, errors.New("REDIS_HOST is required in production")
+	}
+
+	path := getenv("WEBHOOK_STATE_PATH")
+	if path == "" {
+		path = "data/webhook-state.json"
 	}
 	return openEncryptedFileStore(path, []byte(key), previousKey)
 }

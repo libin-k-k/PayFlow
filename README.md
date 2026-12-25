@@ -311,7 +311,7 @@ Key environment variables in `.env`:
 | Operator seed | `PAYFLOW_SUPER_ADMIN_PASSWORD` (required when `APP_ENV=production`) |
 | CORS | `CORS_ALLOWED_ORIGINS` (exact origins, comma-separated, no wildcards; used by the Laravel API and the Go services) |
 | Webhook targets | `APP_ENV`, `WEBHOOK_ALLOW_HTTP_TARGETS`, `WEBHOOK_ALLOW_PRIVATE_TARGETS` (dev and test only) |
-| Webhook state | `WEBHOOK_STATE_PATH` (required when `APP_ENV=production`; local default `data/webhook-state.json`), `WEBHOOK_STATE_KEY` (required, at least 32 bytes; encrypts the state file), `WEBHOOK_STATE_KEY_PREVIOUS` (optional; decrypts an existing snapshot during rotation) |
+| Webhook state | `WEBHOOK_STATE_KEY` (required, at least 32 bytes; encrypts Redis or file state), `WEBHOOK_STATE_KEY_PREVIOUS` (optional rotation), `REDIS_HOST` (required when `APP_ENV=production`; Compose shares webhook state in Redis), `WEBHOOK_STATE_PATH` (local file fallback when Redis is not configured) |
 | Outbox dispatcher | `OUTBOX_BATCH_SIZE`, `OUTBOX_MAX_ATTEMPTS`, `OUTBOX_LEASE_SECONDS`, `OUTBOX_BASE_BACKOFF_SECONDS`, `OUTBOX_MAX_BACKOFF_SECONDS` |
 | Risk engine | `RISK_FINGERPRINT_SECRET` (required, at least 32 bytes), `RISK_FINGERPRINT_SECRET_PREVIOUS` (optional rotation), `RISK_VELOCITY_LIMIT`, `RISK_VELOCITY_WINDOW`, `RISK_DUPLICATE_WINDOW`, `RISK_MAX_IP_ENTRIES`, `RISK_MAX_FINGERPRINT_ENTRIES` |
 | Frontend | `VITE_API_BASE_URL` |
@@ -476,7 +476,7 @@ Every push and pull request runs `.github/workflows/ci.yml` across five jobs:
 ## 11. Known Limitations
 
 - Payment providers (`razorpay_sim`, `stripe_sim`, `payu_sim`) are deterministic simulators designed for testing routing, timeouts, and circuit breakers rather than live acquiring rails.
-- Webhook delivery state is stored in a local file (`WEBHOOK_STATE_PATH`) encrypted with `WEBHOOK_STATE_KEY`. Multi-instance webhook workers would need a shared store such as Redis.
+- Compose stores webhook delivery state in Redis, encrypted with `WEBHOOK_STATE_KEY`. Set `WEBHOOK_STATE_KEY_PREVIOUS` while rotating that key. Local tests can still use the encrypted file store when `REDIS_HOST` is empty.
 - Risk velocity and duplicate fingerprints stay in process memory, with TTL eviction and a max-entry cap. Restarting the risk engine clears those windows. Fingerprint keys are HMAC digests, not raw email addresses.
 - Merchants register one webhook URL through the Merchant Panel Webhooks page or `PUT /api/v1/merchant/webhook-endpoint`. The signing secret is shown once. Laravel then registers that endpoint with the webhook engine. If that sync fails, Laravel rolls the change back and returns `503`. Dispatch uses `endpoint_id` and `merchant_id`. The engine rejects caller-supplied `target_url` or `secret` values and still validates the registered destination before delivery.
 - The Control Panel and Merchant Panel authenticate with an httpOnly `payflow_access_token` cookie. API clients can still send a Bearer token. Cookie requests must include `X-PayFlow-Panel: 1`.
