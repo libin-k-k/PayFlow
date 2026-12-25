@@ -7,6 +7,7 @@ use App\Models\LedgerEntry;
 use App\Models\LedgerTransaction;
 use App\Models\Payment;
 use App\Models\Refund;
+use App\Models\Settlement;
 use App\Modules\Ledger\Domain\Exceptions\UnbalancedLedgerTransactionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -146,6 +147,25 @@ final class LedgerService
             lines: [
                 ['account_id' => $payableAccount->id, 'direction' => 'DEBIT', 'amount_minor' => $refund->amount_minor],
                 ['account_id' => $clearingAccount->id, 'direction' => 'CREDIT', 'amount_minor' => $refund->amount_minor],
+            ],
+        );
+    }
+
+    public function postSettlementPayout(Settlement $settlement): LedgerTransaction
+    {
+        $payableAccount = $this->ensureAccount($settlement->merchant_id, 'MERCHANT_PAYABLE', 'Merchant Payable', 'LIABILITY', $settlement->currency);
+        $payoutAccount = $this->ensureAccount(null, 'SETTLEMENT_CLEARING', 'Settlement Payout Clearing', 'ASSET', $settlement->currency);
+
+        return $this->postJournal(
+            merchantId: $settlement->merchant_id,
+            referenceType: 'SETTLEMENT_PAYOUT',
+            referenceId: $settlement->id,
+            idempotencyKey: 'settlement:'.$settlement->id,
+            currency: $settlement->currency,
+            description: sprintf('Settlement payout for batch %s', $settlement->batch_reference),
+            lines: [
+                ['account_id' => $payableAccount->id, 'direction' => 'DEBIT', 'amount_minor' => $settlement->net_amount_minor],
+                ['account_id' => $payoutAccount->id, 'direction' => 'CREDIT', 'amount_minor' => $settlement->net_amount_minor],
             ],
         );
     }

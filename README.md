@@ -144,6 +144,9 @@ cd apps/control-panel && npm install && npm run dev
 - `POST http://localhost:8000/api/v1/merchant/orders` - Create a tenant-scoped order
 - `GET http://localhost:8000/api/v1/merchant/orders/{id}` - Single order details
 - `GET http://localhost:8000/api/v1/merchant/settlements` - Tenant-scoped settlement batches
+- `POST http://localhost:8000/api/v1/merchant/settlements/batches` - Create a settlement batch and simulated payout (zero double-settlement)
+- `GET http://localhost:8000/api/v1/merchant/reconciliation/runs` - List automated reconciliation runs
+- `POST http://localhost:8000/api/v1/merchant/reconciliation/runs` - Run provider statement reconciliation against PayFlow payments
 - `GET http://localhost:8000/api/v1/merchant/refunds` - Tenant-scoped refunds list
 - `POST http://localhost:8000/api/v1/merchant/refunds` - Create a partial or full refund with over-refund protection
 - `GET http://localhost:8000/api/v1/merchant/ledger/balance` - Authoritative merchant payable balance from ledger entries
