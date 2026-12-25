@@ -123,7 +123,8 @@ Webhook targets must be `https` URLs that resolve to public addresses. Loopback,
 |---|---|---|
 | `GET` | `/health` | Service health check |
 | `GET` | `/metrics` | Prometheus metrics |
-| `POST` | `/v1/webhooks/dispatch` | Accept a webhook for durable delivery. Returns `202` with `ACCEPTED`. Duplicate `event_id` values are not delivered twice. |
+| `PUT` | `/v1/webhooks/endpoints/{endpoint_id}` | Register or update a merchant-owned webhook URL and signing secret. Called by Laravel only. |
+| `POST` | `/v1/webhooks/dispatch` | Accept a webhook for durable delivery using `endpoint_id` and `merchant_id`. Returns `202` with `ACCEPTED`. Duplicate `event_id` values are not delivered twice. Caller-supplied `target_url` or `secret` is rejected. |
 | `GET` | `/v1/webhooks/dlq` | List dead-lettered webhook events (secrets redacted) |
 | `POST` | `/v1/webhooks/dlq/{event_id}/replay` | Replay a dead-lettered webhook event |
 

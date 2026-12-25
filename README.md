@@ -304,12 +304,12 @@ Key environment variables in `.env`:
 | Operator seed | `PAYFLOW_SUPER_ADMIN_PASSWORD` (required when `APP_ENV=production`) |
 | CORS | `CORS_ALLOWED_ORIGINS` (exact origins, comma-separated, no wildcards; used by the Laravel API and the Go services) |
 | Webhook targets | `APP_ENV`, `WEBHOOK_ALLOW_HTTP_TARGETS`, `WEBHOOK_ALLOW_PRIVATE_TARGETS` (dev and test only) |
-| Webhook state | `WEBHOOK_STATE_PATH` (required when `APP_ENV=production`; local default `data/webhook-state.json`) |
+| Webhook state | `WEBHOOK_STATE_PATH` (required when `APP_ENV=production`; local default `data/webhook-state.json`), `WEBHOOK_STATE_KEY` (required, at least 32 bytes; encrypts the state file) |
 | Outbox dispatcher | `OUTBOX_BATCH_SIZE`, `OUTBOX_MAX_ATTEMPTS`, `OUTBOX_LEASE_SECONDS`, `OUTBOX_BASE_BACKOFF_SECONDS`, `OUTBOX_MAX_BACKOFF_SECONDS` |
 | Risk engine | `RISK_FINGERPRINT_SECRET` (required, at least 32 bytes), `RISK_FINGERPRINT_SECRET_PREVIOUS` (optional rotation), `RISK_VELOCITY_LIMIT`, `RISK_VELOCITY_WINDOW`, `RISK_DUPLICATE_WINDOW`, `RISK_MAX_IP_ENTRIES`, `RISK_MAX_FINGERPRINT_ENTRIES` |
 | Frontend | `VITE_API_BASE_URL` |
 
-Generate the internal service secret with `openssl rand -hex 32` and put it in `INTERNAL_LARAVEL_SERVICE_SECRET`. Docker Compose hands it to each Go service as `laravel-core=<secret>`, and refuses to start the stack while the secret or the database passwords are missing from `.env`.
+Generate the internal service secret and webhook state key with `openssl rand -hex 32`. Put them in `INTERNAL_LARAVEL_SERVICE_SECRET` and `WEBHOOK_STATE_KEY`. Docker Compose hands the service secret to each Go service as `laravel-core=<secret>`, and refuses to start the stack while those values or the database passwords are missing from `.env`. `.env.example` is for local Compose only. Production must replace the sample database passwords and set `APP_ENV=production`.
 
 When running Laravel outside Docker, also configure `apps/backend/laravel-core/.env` with your local MySQL credentials.
 
@@ -388,7 +388,7 @@ Seeded demo accounts created by `php artisan migrate --seed`:
 ```bash
 export INTERNAL_SERVICE_CLIENTS="laravel-core=$INTERNAL_LARAVEL_SERVICE_SECRET"
 cd apps/services/payment-orchestrator && go run ./cmd/server
-cd apps/services/webhook-engine && WEBHOOK_STATE_PATH=data/webhook-state.json go run ./cmd/server
+cd apps/services/webhook-engine && WEBHOOK_STATE_PATH=data/webhook-state.json WEBHOOK_STATE_KEY="$WEBHOOK_STATE_KEY" go run ./cmd/server
 cd apps/services/risk-engine && RISK_FINGERPRINT_SECRET="$RISK_FINGERPRINT_SECRET" go run ./cmd/server
 ```
 
@@ -469,9 +469,9 @@ Every push and pull request runs `.github/workflows/ci.yml` across five jobs:
 ## 11. Known Limitations
 
 - Payment providers (`razorpay_sim`, `stripe_sim`, `payu_sim`) are deterministic simulators designed for testing routing, timeouts, and circuit breakers rather than live acquiring rails.
-- Webhook delivery state is stored in a local file (`WEBHOOK_STATE_PATH`). The file contains signing secrets and must stay private. Multi-instance webhook workers would need a shared store such as Redis.
+- Webhook delivery state is stored in a local file (`WEBHOOK_STATE_PATH`) encrypted with `WEBHOOK_STATE_KEY`. Multi-instance webhook workers would need a shared store such as Redis.
 - Risk velocity and duplicate fingerprints stay in process memory, with TTL eviction and a max-entry cap. Restarting the risk engine clears those windows. Fingerprint keys are HMAC digests, not raw email addresses.
-- Merchants register one webhook URL through the Merchant Panel Webhooks page or `PUT /api/v1/merchant/webhook-endpoint`. The signing secret is shown once. The webhook engine still validates the destination before delivery.
+- Merchants register one webhook URL through the Merchant Panel Webhooks page or `PUT /api/v1/merchant/webhook-endpoint`. The signing secret is shown once. Laravel then registers that endpoint with the webhook engine. Dispatch uses `endpoint_id` and `merchant_id`. The engine rejects caller-supplied `target_url` or `secret` values and still validates the registered destination before delivery.
 - The Control Panel and Merchant Panel keep the Bearer token in `localStorage`. An httpOnly cookie session is planned. Until then, XSS in either panel exposes the token.
 - Control Panel KYC, settlements, reconciliation, disputes, and routing screens are still placeholders. Merchant, payment, webhook DLQ, risk, provider, health, and audit screens call the Laravel admin API.
 - Neither React panel has a component test runner yet. CI currently runs lint and production builds.
@@ -492,6 +492,8 @@ Detailed technical references and API contracts live under `docs/` and `packages
 - [Security Testing Notes](docs/security/security-testing.md)
 - [Initial Audit Report](docs/audit/initial-audit.md)
 - [Final Audit Report](docs/audit/final-audit-report.md)
+- [Live Recheck](docs/audit/live-recheck.md)
+- [Live Recheck Final Report](docs/audit/live-recheck-final.md)
 - [API v1 Reference](docs/api/v1-endpoints.md)
 - [OpenAPI v1 Contract](packages/api-contracts/openapi-v1.yaml)
 

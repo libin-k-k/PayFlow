@@ -25,7 +25,7 @@ PayFlow is a hybrid distributed payment infrastructure simulation platform built
 1. **MySQL is the financial source of truth:** Redis is used only for caching, rate limiting, and queues.
 2. **Strict table ownership:** Only `laravel-core` reads or writes financial tables in MySQL. Go services communicate with Laravel over authenticated internal APIs and versioned event contracts.
 3. **Short database transactions:** Never hold MySQL locks while making HTTP calls to Go services or external providers.
-4. **Transactional outbox:** Financial state changes write domain events to `outbox_events` in the same MySQL transaction as the state update, guaranteeing at-least-once delivery to the Webhook Engine.
+4. **Transactional outbox:** Financial state changes write domain events to `outbox_events` in the same MySQL transaction as the state update, guaranteeing at-least-once delivery to the Webhook Engine. Laravel registers the merchant webhook endpoint with the engine, then dispatch sends `endpoint_id` rather than a caller-chosen URL or secret.
 5. **Integer minor units:** All monetary amounts are stored as integer minor units (`BIGINT UNSIGNED`, e.g. `100.50` INR = `10050` paise).
 
 ## Architecture Decision Records

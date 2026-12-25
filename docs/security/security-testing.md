@@ -51,6 +51,9 @@ Commands: `go test ./...` in `payment-orchestrator`, `webhook-engine`, and `risk
 | Webhook HMAC uses `timestamp.body` | Receivers can reject tampered or replayed payloads. |
 | Duplicate `event_id` is treated as already processed | At-least-once delivery must not create duplicate merchant side effects. |
 | DLQ listing redacts the webhook secret | Operators can inspect failed deliveries without exposing signing material. |
+| Dispatch rejects caller-supplied `target_url` and `secret` | Delivery uses the Laravel-registered endpoint owned by the merchant. |
+| Cross-merchant `endpoint_id` returns `403` | Merchant A cannot deliver through merchant B's registered endpoint. |
+| Encrypted webhook state file hides signing secrets | A copied state file is not enough to forge merchant events. |
 | Risk score stays in `0-100` with `approve` / `manual_review` / `reject` | Decisions must stay explainable and bounded. |
 
 ## Live stack smoke
