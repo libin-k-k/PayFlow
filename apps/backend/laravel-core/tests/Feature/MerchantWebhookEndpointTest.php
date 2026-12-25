@@ -15,6 +15,8 @@ class MerchantWebhookEndpointTest extends TestCase
 {
     use RefreshDatabase;
 
+    private int $webhookSyncStatus = 200;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -24,9 +26,9 @@ class MerchantWebhookEndpointTest extends TestCase
             'payflow.internal.laravel_secret' => 'core_test_secret_0123456789abcdef0123',
             'payflow.internal.services.webhook' => 'http://webhook.test',
         ]);
-        Http::fake([
-            'webhook.test/*' => Http::response(['status' => 'ACTIVE'], 200),
-        ]);
+        Http::fake(function () {
+            return Http::response(['status' => 'ACTIVE'], $this->webhookSyncStatus);
+        });
     }
 
     public function test_merchant_can_register_endpoint_and_secret_is_shown_once(): void
@@ -82,6 +84,59 @@ class MerchantWebhookEndpointTest extends TestCase
         } finally {
             $this->app->instance('env', 'testing');
         }
+    }
+
+    public function test_create_rolls_back_when_webhook_engine_sync_fails(): void
+    {
+        $this->webhookSyncStatus = 503;
+        Passport::actingAs($this->merchantUser('merchant@acme.test'), ['*'], 'api');
+
+        $this->putJson('/api/v1/merchant/webhook-endpoint', [
+            'url' => 'https://hooks.acme.test/payflow',
+        ])
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'WEBHOOK_ENGINE_UNAVAILABLE');
+
+        $this->assertDatabaseCount('merchant_webhook_endpoints', 0);
+    }
+
+    public function test_update_restores_previous_url_when_webhook_engine_sync_fails(): void
+    {
+        Passport::actingAs($this->merchantUser('merchant@acme.test'), ['*'], 'api');
+        $this->putJson('/api/v1/merchant/webhook-endpoint', [
+            'url' => 'https://hooks.acme.test/payflow',
+        ])->assertCreated();
+
+        $this->webhookSyncStatus = 503;
+
+        $this->putJson('/api/v1/merchant/webhook-endpoint', [
+            'url' => 'https://hooks.acme.test/updated',
+        ])
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'WEBHOOK_ENGINE_UNAVAILABLE');
+
+        $this->getJson('/api/v1/merchant/webhook-endpoint')
+            ->assertOk()
+            ->assertJsonPath('data.url', 'https://hooks.acme.test/payflow');
+    }
+
+    public function test_rotate_restores_previous_secret_when_webhook_engine_sync_fails(): void
+    {
+        Passport::actingAs($this->merchantUser('merchant@acme.test'), ['*'], 'api');
+        $this->putJson('/api/v1/merchant/webhook-endpoint', [
+            'url' => 'https://hooks.acme.test/payflow',
+        ])->assertCreated();
+
+        $endpoint = MerchantWebhookEndpoint::query()->firstOrFail();
+        $previousSecret = $endpoint->secret_encrypted;
+
+        $this->webhookSyncStatus = 503;
+
+        $this->postJson('/api/v1/merchant/webhook-endpoint/rotate-secret')
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'WEBHOOK_ENGINE_UNAVAILABLE');
+
+        $this->assertSame($previousSecret, $endpoint->fresh()->secret_encrypted);
     }
 
     private function merchantUser(string $email): User

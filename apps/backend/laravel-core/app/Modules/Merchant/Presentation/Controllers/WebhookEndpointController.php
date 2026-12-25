@@ -30,6 +30,8 @@ class WebhookEndpointController extends Controller
         $merchantId = (string) $request->attributes->get('authenticated_merchant_id');
         $endpoint = MerchantWebhookEndpoint::query()->where('merchant_id', $merchantId)->first();
         $plainSecret = null;
+        $previousUrl = $endpoint?->url;
+        $previousStatus = $endpoint?->status;
 
         if ($endpoint === null) {
             $plainSecret = $this->newSecret();
@@ -47,7 +49,18 @@ class WebhookEndpointController extends Controller
             ])->save();
         }
 
-        $this->sync->push($endpoint);
+        if (! $this->sync->push($endpoint)) {
+            if ($plainSecret !== null) {
+                $endpoint->delete();
+            } else {
+                $endpoint->forceFill([
+                    'url' => $previousUrl,
+                    'status' => $previousStatus,
+                ])->save();
+            }
+
+            return $this->syncFailed($request);
+        }
 
         $data = $this->format($endpoint);
         if ($plainSecret !== null) {
@@ -70,16 +83,33 @@ class WebhookEndpointController extends Controller
         }
 
         $plainSecret = $this->newSecret();
+        $previousSecret = $endpoint->secret_encrypted;
         $endpoint->forceFill([
             'secret_encrypted' => Crypt::encryptString($plainSecret),
         ])->save();
 
-        $this->sync->push($endpoint);
+        if (! $this->sync->push($endpoint)) {
+            $endpoint->forceFill([
+                'secret_encrypted' => $previousSecret,
+            ])->save();
+
+            return $this->syncFailed($request);
+        }
 
         $data = $this->format($endpoint);
         $data['secret'] = $plainSecret;
 
         return ApiResponse::success($data, $request);
+    }
+
+    private function syncFailed(Request $request): JsonResponse
+    {
+        return ApiResponse::error(
+            'WEBHOOK_ENGINE_UNAVAILABLE',
+            'The webhook engine could not register this endpoint. Try again.',
+            $request,
+            503,
+        );
     }
 
     private function endpointFor(Request $request): ?MerchantWebhookEndpoint
