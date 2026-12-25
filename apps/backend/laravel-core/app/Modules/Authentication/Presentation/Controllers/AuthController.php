@@ -51,6 +51,15 @@ class AuthController extends Controller
             );
         }
 
+        if ($merchant !== null && $merchant->status !== 'ACTIVE' && ! $user->hasRole('super_admin', 'api')) {
+            return ApiResponse::error(
+                'MERCHANT_SUSPENDED',
+                'This merchant account is not active.',
+                $request,
+                403,
+            );
+        }
+
         $this->ensurePersonalAccessClientExists();
 
         $tokenResult = $user->createToken('payflow-api');
