@@ -1,5 +1,9 @@
 # PayFlow
 
+<p align="center">
+  <img alt="PayFlow banner" src="docs/assets/payflow-banner.png" width="100%" />
+</p>
+
 ### Hybrid Distributed Payment Infrastructure & Orchestration Platform
 
 **PayFlow** is an open-source payment gateway and orchestration simulation platform built with **Laravel (PHP 8.3)**, **Go (1.24)**, **React + TypeScript + Tailwind CSS**, **MySQL 8.4**, and **Redis 7**. It models how modern payment aggregators separate financial correctness from high-concurrency processing: double-entry accounting, DB-backed idempotency, provider timeout recovery, circuit breakers, transactional outbox delivery, settlements, reconciliation, and explainable risk scoring.
@@ -74,7 +78,7 @@ Most payment bugs are not syntax errors. They happen at the boundary between net
 - **Transactional Outbox & Webhook Engine (Go):** Atomic event recording in MySQL, HMAC-SHA256 payload signing (`timestamp.body`), `event_id` deduplication, exponential backoff with jitter, and replayable dead-letter queue (DLQ).
 - **Settlements & Reconciliation:** Batch settlement generation with zero double-settlement guarantees and automated provider statement reconciliation to surface amount or status mismatches.
 - **Explainable Risk Engine (Go) & Disputes:** Deterministic risk scoring (`0-100`) using amount thresholds, IP velocity windows, and duplicate fingerprinting, paired with dispute lifecycle tracking (`OPEN -> UNDER_REVIEW / WON / LOST`) and immutable audit logs.
-- **Merchant & Control Panels (React):** Two standalone React + TypeScript + Tailwind CSS frontends with a strict 4-file CSS architecture (`color.css`, `style.css`, `responsive.css`, `animation.css`). The Merchant Panel uses a light treasury workspace for payments, refunds, disputes, settlements, and ledger reports. The Control Admin Panel uses a dark operations console for service health, provider circuit breakers, webhook DLQ inspection, and sample risk evaluation. Both share tokenized colors, accessible status badges, a fixed desktop sidebar with a thin overlay scroll treatment, and responsive layouts.
+- **Merchant & Control Panels (React):** Two standalone React + TypeScript + Tailwind CSS frontends with a strict 4-file CSS architecture (`color.css`, `style.css`, `responsive.css`, `animation.css`). The Merchant Panel uses a light treasury workspace for payments, refunds, disputes, settlements, and ledger reports. The Control Admin Panel uses a dark operations console for service health, provider circuit breakers, webhook DLQ inspection, and sample risk evaluation. Both share the PayFlow mark as the sidebar logo and browser favicon, tokenized colors, accessible status badges, a fixed desktop sidebar with a thin overlay scroll treatment, and responsive layouts.
 
 ---
 
@@ -255,12 +259,13 @@ payflow/
 │   ├── merchant-panel/                 # React merchant workspace (4-file CSS architecture)
 │   └── control-panel/                  # React control console (4-file CSS architecture)
 ├── packages/api-contracts/             # OpenAPI v1 specification
+├── docs/                               # Architecture docs, schema, security, ADRs
+│   └── assets/                         # Logo and README banner
 ├── infrastructure/
 │   ├── docker/                         # Service Dockerfiles & Nginx config
 │   ├── mysql/                          # MySQL configuration
 │   ├── redis/                          # Redis configuration
 │   └── monitoring/                     # Prometheus, Grafana & monitoring compose overlay
-├── docs/                               # Architecture docs, schema, security, ADRs
 ├── tests/load/                         # k6 load tests & failure injection scripts
 ├── .github/workflows/ci.yml            # 5-job GitHub Actions CI pipeline
 ├── docker-compose.yml
@@ -391,6 +396,8 @@ make build-go
 make build-frontend
 ```
 
+Security and tenancy checks covered by PHPUnit, live API smoke, and the notes in [Security Testing Notes](docs/security/security-testing.md).
+
 ### Monitoring Stack (Prometheus & Grafana)
 
 ```bash
@@ -437,6 +444,7 @@ Detailed technical references and API contracts live under `docs/` and `packages
 - [Payment Lifecycle & State Machine](docs/payment-lifecycle/state-machine.md)
 - [Double-Entry Ledger Design](docs/ledger/double-entry.md)
 - [Authentication & Multi-Tenant Security](docs/security/auth-and-tenancy.md)
+- [Security Testing Notes](docs/security/security-testing.md)
 - [API v1 Reference](docs/api/v1-endpoints.md)
 - [OpenAPI v1 Contract](packages/api-contracts/openapi-v1.yaml)
 
