@@ -39,7 +39,7 @@ Error:
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/health` | Public | Laravel Core health check |
+| `GET` | `/health` | Public | Laravel Core health check (`service`, `status`, `timestamp`) |
 | `POST` | `/auth/login` | Public | Authenticate user and issue Passport Bearer token |
 | `GET` | `/auth/me` | `auth:api` | Return current user, roles, and linked merchant |
 | `POST` | `/auth/logout` | `auth:api` | Revoke current Passport access token |

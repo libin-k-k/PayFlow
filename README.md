@@ -74,7 +74,7 @@ Most payment bugs are not syntax errors. They happen at the boundary between net
 - **Transactional Outbox & Webhook Engine (Go):** Atomic event recording in MySQL, HMAC-SHA256 payload signing (`timestamp.body`), `event_id` deduplication, exponential backoff with jitter, and replayable dead-letter queue (DLQ).
 - **Settlements & Reconciliation:** Batch settlement generation with zero double-settlement guarantees and automated provider statement reconciliation to surface amount or status mismatches.
 - **Explainable Risk Engine (Go) & Disputes:** Deterministic risk scoring (`0-100`) using amount thresholds, IP velocity windows, and duplicate fingerprinting, paired with dispute lifecycle tracking (`OPEN -> UNDER_REVIEW / WON / LOST`) and immutable audit logs.
-- **Merchant & Control Panels (React):** Two standalone React + TypeScript + Tailwind CSS frontends with a strict 4-file CSS architecture (`color.css`, `style.css`, `responsive.css`, `animation.css`).
+- **Merchant & Control Panels (React):** Two standalone React + TypeScript + Tailwind CSS frontends with a strict 4-file CSS architecture (`color.css`, `style.css`, `responsive.css`, `animation.css`). The Merchant Panel uses a light treasury workspace for payments, refunds, disputes, settlements, and ledger reports. The Control Admin Panel uses a dark operations console for service health, provider circuit breakers, webhook DLQ inspection, and sample risk evaluation. Both share tokenized colors, accessible status badges, a fixed desktop sidebar with a thin overlay scroll treatment, and responsive layouts.
 
 ---
 
@@ -129,8 +129,8 @@ flowchart TB
 | `apps/services/payment-orchestrator` | Go 1.24 | Provider selection, failover routing, circuit breakers, timeouts, status inquiry | Stateless + in-memory breaker state |
 | `apps/services/webhook-engine` | Go 1.24 | HMAC-SHA256 signing, event deduplication, exponential backoff retries, DLQ & replay | Delivery & DLQ state |
 | `apps/services/risk-engine` | Go 1.24 | Velocity checks, duplicate fingerprinting, explainable risk scoring (`approve` / `manual_review` / `reject`) | Sliding-window risk state |
-| `apps/merchant-panel` | React + Vite + Tailwind | Merchant self-service portal (payments, refunds, API keys, profile) | Consumes Laravel API |
-| `apps/control-panel` | React + Vite + Tailwind | Internal platform operations console | Consumes Laravel API |
+| `apps/merchant-panel` | React + Vite + Tailwind | Merchant self-service portal (payments, refunds, disputes, ledger reports, API keys, profile) | Consumes Laravel API |
+| `apps/control-panel` | React + Vite + Tailwind | Internal platform operations console (health, providers, webhooks, risk) | Consumes Laravel and Go service APIs |
 
 ### 3.3 Why Hybrid Laravel + Go
 
@@ -252,8 +252,8 @@ payflow/
 │   │   ├── payment-orchestrator/       # Go: routing, circuit breakers, timeout recovery
 │   │   ├── webhook-engine/             # Go: HMAC signing, retries, DLQ & replay
 │   │   └── risk-engine/                # Go: velocity windows & explainable scoring
-│   ├── merchant-panel/                 # React + TypeScript + Tailwind (Merchant UI)
-│   └── control-panel/                  # React + TypeScript + Tailwind (Admin UI)
+│   ├── merchant-panel/                 # React merchant workspace (4-file CSS architecture)
+│   └── control-panel/                  # React control console (4-file CSS architecture)
 ├── packages/api-contracts/             # OpenAPI v1 specification
 ├── infrastructure/
 │   ├── docker/                         # Service Dockerfiles & Nginx config
@@ -294,6 +294,7 @@ Key environment variables in `.env`:
 | Cache & Queue | `REDIS_HOST`, `REDIS_PORT` |
 | Go Services | `PAYMENT_ORCHESTRATOR_PORT`, `WEBHOOK_ENGINE_PORT`, `RISK_ENGINE_PORT` |
 | Frontend | `VITE_API_BASE_URL` |
+| Control Panel Go URLs | `VITE_ORCHESTRATOR_URL`, `VITE_WEBHOOK_URL`, `VITE_RISK_URL` |
 
 When running Laravel outside Docker, also configure `apps/backend/laravel-core/.env` with your local MySQL credentials.
 
@@ -301,6 +302,18 @@ When running Laravel outside Docker, also configure `apps/backend/laravel-core/.
 
 ```bash
 make up
+```
+
+`make up` builds the stack, then runs `php artisan migrate --force --seed` inside `laravel-core`. That creates the financial tables and demo accounts. If local MySQL or Redis already occupy `3306` or `6379`, publish alternate host ports:
+
+```bash
+MYSQL_HOST_PORT=3307 REDIS_HOST_PORT=6380 make up
+```
+
+Re-run schema updates later with:
+
+```bash
+make migrate
 ```
 
 Stop all containers:
