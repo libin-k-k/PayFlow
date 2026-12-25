@@ -144,6 +144,10 @@ cd apps/control-panel && npm install && npm run dev
 - `POST http://localhost:8000/api/v1/merchant/orders` - Create a tenant-scoped order
 - `GET http://localhost:8000/api/v1/merchant/orders/{id}` - Single order details
 - `GET http://localhost:8000/api/v1/merchant/settlements` - Tenant-scoped settlement batches
+- `GET http://localhost:8000/api/v1/merchant/refunds` - Tenant-scoped refunds list
+- `POST http://localhost:8000/api/v1/merchant/refunds` - Create a partial or full refund with over-refund protection
+- `GET http://localhost:8000/api/v1/merchant/ledger/balance` - Authoritative merchant payable balance from ledger entries
+- `GET http://localhost:8000/api/v1/merchant/ledger/entries` - Immutable double-entry ledger lines
 - `GET http://localhost:8000/api/v1/merchant/api-keys` - Tenant-scoped API key metadata
 - `POST http://localhost:8000/api/v1/merchant/api-keys` - Create a merchant API key (returns secret once)
 - `POST http://localhost:8000/api/v1/merchant/api-keys/{id}/revoke` - Revoke a merchant API key

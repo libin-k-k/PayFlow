@@ -1,9 +1,11 @@
 <?php
 
 use App\Modules\Authentication\Presentation\Controllers\AuthController;
+use App\Modules\Ledger\Presentation\Controllers\LedgerController;
 use App\Modules\Merchant\Presentation\Controllers\MerchantPortalController;
 use App\Modules\Orders\Presentation\Controllers\OrderController;
 use App\Modules\Payments\Presentation\Controllers\PaymentController;
+use App\Modules\Refunds\Presentation\Controllers\RefundController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -44,6 +46,14 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:orders.view,api');
             Route::get('/settlements', [MerchantPortalController::class, 'settlements'])
                 ->middleware('permission:settlements.view,api');
+            Route::get('/refunds', [RefundController::class, 'index'])
+                ->middleware('permission:payments.view,api');
+            Route::post('/refunds', [RefundController::class, 'store'])
+                ->middleware('permission:refunds.create,api');
+            Route::get('/ledger/balance', [LedgerController::class, 'balance'])
+                ->middleware('permission:dashboard.view,api');
+            Route::get('/ledger/entries', [LedgerController::class, 'entries'])
+                ->middleware('permission:dashboard.view,api');
             Route::get('/api-keys', [MerchantPortalController::class, 'apiKeys'])
                 ->middleware('permission:api_keys.view,api');
             Route::post('/api-keys', [MerchantPortalController::class, 'createApiKey'])
