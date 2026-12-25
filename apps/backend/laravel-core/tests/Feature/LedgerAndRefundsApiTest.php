@@ -96,12 +96,12 @@ class LedgerAndRefundsApiTest extends TestCase
         $this->assertSame(1000000, $debits);
         $this->assertSame($debits, $credits);
 
-        // Merchant payable balance = 1,000,000 - 15,000 = 985,000.
+        // Seeded captured payments already posted 714,812 paise. New capture adds 985,000.
         $this->withToken($token)
             ->getJson('/api/v1/merchant/ledger/balance')
             ->assertOk()
-            ->assertJsonPath('data.available_balance_minor', 985000)
-            ->assertJsonPath('data.credits_minor', 985000)
+            ->assertJsonPath('data.available_balance_minor', 1699812)
+            ->assertJsonPath('data.credits_minor', 1699812)
             ->assertJsonPath('data.debits_minor', 0);
 
         // 3. Partial refund of 200,000 paise (₹2,000).
@@ -115,11 +115,11 @@ class LedgerAndRefundsApiTest extends TestCase
             ->assertJsonPath('data.status', 'SUCCEEDED')
             ->assertJsonPath('data.amount_minor', 200000);
 
-        // Balance drops from 985,000 to 785,000.
+        // Balance drops by the 200,000 paise refund.
         $this->withToken($token)
             ->getJson('/api/v1/merchant/ledger/balance')
             ->assertOk()
-            ->assertJsonPath('data.available_balance_minor', 785000)
+            ->assertJsonPath('data.available_balance_minor', 1499812)
             ->assertJsonPath('data.debits_minor', 200000);
 
         // 4. Over-refund (> remaining 800,000) is rejected.
@@ -135,7 +135,24 @@ class LedgerAndRefundsApiTest extends TestCase
         $this->withToken($token)
             ->getJson('/api/v1/merchant/ledger/entries')
             ->assertOk()
-            ->assertJsonCount(5, 'data.items');
+            ->assertJsonCount(14, 'data.items');
+    }
+
+    public function test_seeded_captured_payments_post_ledger_journals(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $token = $this->loginAs('merchant@acme.test');
+
+        $this->assertTrue(
+            LedgerTransaction::query()->where('idempotency_key', 'capture:pay_01jpayflowacme0000000001')->exists(),
+        );
+
+        $this->withToken($token)
+            ->getJson('/api/v1/merchant/ledger/balance')
+            ->assertOk()
+            ->assertJsonPath('data.available_balance_minor', 714812)
+            ->assertJsonPath('data.credits_minor', 714812)
+            ->assertJsonPath('data.debits_minor', 0);
     }
 
     public function test_cross_tenant_refund_is_blocked(): void

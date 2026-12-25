@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\LedgerAccount;
+use App\Models\LedgerEntry;
+use App\Models\LedgerTransaction;
 use App\Models\Payment;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,8 +27,11 @@ class SettlementsAndReconciliationApiTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $token = $this->loginAs('merchant@acme.test');
 
-        // Clear seeded payments for clean math verification.
+        // Clear seeded payments and ledger rows for clean math verification.
         Payment::query()->delete();
+        LedgerEntry::query()->delete();
+        LedgerTransaction::query()->delete();
+        LedgerAccount::query()->delete();
 
         $orderId = (string) $this->withToken($token)
             ->postJson('/api/v1/merchant/orders', [

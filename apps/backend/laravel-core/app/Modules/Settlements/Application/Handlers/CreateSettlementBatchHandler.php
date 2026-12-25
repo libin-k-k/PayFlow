@@ -2,6 +2,7 @@
 
 namespace App\Modules\Settlements\Application\Handlers;
 
+use App\Models\LedgerTransaction;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Settlement;
@@ -48,6 +49,14 @@ final class CreateSettlementBatchHandler
             $itemRows = [];
 
             foreach ($eligiblePayments as $payment) {
+                $hasCaptureJournal = LedgerTransaction::query()
+                    ->where('idempotency_key', 'capture:'.$payment->id)
+                    ->exists();
+
+                if (! $hasCaptureJournal) {
+                    throw new RuntimeException('CAPTURE_LEDGER_MISSING');
+                }
+
                 $refundedMinor = (int) Refund::query()
                     ->where('payment_id', $payment->id)
                     ->where('status', 'SUCCEEDED')

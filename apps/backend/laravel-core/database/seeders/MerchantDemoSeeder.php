@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Modules\Ledger\Application\Services\LedgerService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
@@ -73,6 +74,24 @@ class MerchantDemoSeeder extends Seeder
         $this->seedApiKeys($acme, $nova);
         $this->seedAcmeFinancials($acme);
         $this->seedNovaFinancials($nova);
+        $this->seedLedgerPostings();
+    }
+
+    private function seedLedgerPostings(): void
+    {
+        $ledger = app(LedgerService::class);
+
+        Payment::query()
+            ->where('status', 'CAPTURED')
+            ->orderBy('id')
+            ->each(function (Payment $payment) use ($ledger): void {
+                $ledger->postPaymentCapture($payment);
+            });
+
+        $novaSettlement = Settlement::query()->find('stl_01jpayflownova0000000001');
+        if ($novaSettlement !== null && $novaSettlement->status === 'SETTLED' && $novaSettlement->net_amount_minor > 0) {
+            $ledger->postSettlementPayout($novaSettlement);
+        }
     }
 
     private function seedApiKeys(Merchant $acme, Merchant $nova): void

@@ -28,6 +28,15 @@ class SettlementController extends Controller
                 );
             }
 
+            if ($e->getMessage() === 'CAPTURE_LEDGER_MISSING') {
+                return ApiResponse::error(
+                    'CAPTURE_LEDGER_MISSING',
+                    'A captured payment is missing its ledger journal and cannot be settled.',
+                    $request,
+                    422,
+                );
+            }
+
             throw $e;
         }
 
