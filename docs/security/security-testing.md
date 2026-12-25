@@ -54,6 +54,8 @@ Commands: `go test ./...` in `payment-orchestrator`, `webhook-engine`, and `risk
 | Dispatch rejects caller-supplied `target_url` and `secret` | Delivery uses the Laravel-registered endpoint owned by the merchant. |
 | Cross-merchant `endpoint_id` returns `403` | Merchant A cannot deliver through merchant B's registered endpoint. |
 | Encrypted webhook state file hides signing secrets | A copied state file is not enough to forge merchant events. |
+| Wrong `WEBHOOK_STATE_KEY` fails to open the snapshot | A stolen file without the current or previous key stays unreadable. |
+| `WEBHOOK_STATE_KEY_PREVIOUS` can open an old snapshot | Key rotation must not drop registered endpoints or pending deliveries. |
 | Risk score stays in `0-100` with `approve` / `manual_review` / `reject` | Decisions must stay explainable and bounded. |
 
 ## Live stack smoke
@@ -97,6 +99,6 @@ Latest live smoke after fixes: 58 checks, 0 failures.
 ## What this does not cover
 
 - No real card data, CVV, or live acquiring credentials are in scope. Providers are simulators.
-- Webhook delivery state is stored in a local file. Risk velocity windows stay in process memory.
+- Compose stores webhook delivery state and risk velocity windows in Redis. Local tests can still use the encrypted file store and in-memory risk windows when Redis is not configured.
 - Control panel merchant, payment, and audit screens call Laravel admin APIs. Frontend route guards are not a security boundary.
 - This is not a third-party audit, WAF review, or production key-management review.

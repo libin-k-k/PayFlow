@@ -12,7 +12,7 @@ PayFlow is a hybrid distributed payment infrastructure simulation platform built
 | Risk Engine | Go 1.27 | `apps/services/risk-engine` | `8083` | Velocity checks, duplicate fingerprinting, explainable risk scoring (`0-100`) |
 | Merchant Panel | React + Vite + Tailwind | `apps/merchant-panel` | `5173` | Merchant-facing dashboard |
 | Control Admin Panel | React + Vite + Tailwind | `apps/control-panel` | `5174` | Internal platform administration console |
-| Observability | Prometheus + Grafana | `infrastructure/monitoring` | `9090` / `3000` | Metrics scraping (`/metrics`) and dashboards |
+| Observability | Prometheus + Grafana | `infrastructure/monitoring` | `9090` / `3000` | Metrics scraping (`/metrics` with `METRICS_TOKEN`) and dashboards |
 
 ## Modular Laravel Core
 

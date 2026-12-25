@@ -3,6 +3,8 @@
 Generated: 2026-12-26
 Scope: Follow-up inspection of `issue.txt` against current `main`, plus the test run on the same day.
 
+Current source has since closed the gaps recorded below. Signed dispatch now requires a trusted `endpoint_id`, caller `target_url` and `secret` are rejected, webhook secrets are encrypted, `/metrics` requires `METRICS_TOKEN`, and the later remaining-issue pass added admin operations screens, cookie sessions, Redis-backed webhook and risk state, and a Redis password. Use `docs/audit/live-recheck-final.md` for the current verification record.
+
 Status values: VERIFIED SAFE, PARTIALLY FIXED, NOT FIXED, NOT VERIFIED, NOT APPLICABLE.
 
 ## Summary

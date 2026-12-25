@@ -8,7 +8,7 @@ PayFlow remains an educational payment simulation. It is not a production paymen
 ## 1. What changed
 
 ### P0 security
-- Go services require HMAC service authentication. `/health` and `/metrics` stay public.
+- Go services require HMAC service authentication. `/health` stays public. `/metrics` requires `METRICS_TOKEN`.
 - Webhook delivery validates destinations, blocks private and metadata targets, and does not follow redirects.
 - Laravel CORS uses an exact origin allowlist from `CORS_ALLOWED_ORIGINS`.
 - Control Panel routes require a platform operator session. Admin APIs enforce `platform.*` permissions on Laravel.
@@ -59,10 +59,6 @@ The local root `.env` is missing `DB_ROOT_PASSWORD`, `INTERNAL_LARAVEL_SERVICE_S
 
 ## 3. Remaining limitations
 
-- Bearer tokens stay in `localStorage`.
-- Risk velocity windows stay in process memory.
-- Webhook state is a local file. Multi-instance workers need a shared store.
-- Control Panel KYC, settlements, reconciliation, disputes, and routing pages are still placeholders.
 - Go `/metrics` endpoints are still coarse process metrics, not the full payment, webhook, and risk metric set listed in `Issue.txt`.
 - Login is limited to 5 attempts per minute. Other API routes are limited to 60 requests per minute. There is no separate WAF.
 - php-fpm still starts as root, which is the image default. Go services run as non-root.
