@@ -1,0 +1,422 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg-app);
+  color: var(--color-text-primary);
+  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pf-page {
+  animation: pf-fade-up 280ms ease-out;
+}
+
+.pf-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--color-bg-app);
+}
+
+.pf-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 272px;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--color-sidebar);
+  color: var(--color-sidebar-text);
+  border-right: 1px solid var(--color-sidebar-border);
+}
+
+.pf-brand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 72px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--color-sidebar-border);
+}
+
+.pf-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pf-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background-color: var(--color-primary);
+  color: var(--color-text-inverse);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.pf-brand-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-sidebar-text);
+}
+
+.pf-brand-tag {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: 9999px;
+  background-color: var(--color-sidebar-active);
+  color: var(--color-primary-text);
+}
+
+.pf-nav {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 8px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    var(--color-sidebar-fade) 14px,
+    var(--color-sidebar-fade) calc(100% - 14px),
+    transparent
+  );
+}
+
+.pf-sidebar:hover .pf-nav,
+.pf-nav:focus-within {
+  scrollbar-color: var(--color-sidebar-scroll-thumb) transparent;
+}
+
+.pf-nav::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pf-nav::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.pf-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pf-nav::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.pf-sidebar:hover .pf-nav::-webkit-scrollbar-thumb,
+.pf-nav:focus-within::-webkit-scrollbar-thumb {
+  background-color: var(--color-sidebar-scroll-thumb);
+}
+
+.pf-nav::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-sidebar-scroll-thumb-hover);
+}
+
+.pf-nav-link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--color-sidebar-muted);
+}
+
+.pf-nav-link:hover {
+  background-color: var(--color-sidebar-hover);
+  color: var(--color-sidebar-text);
+}
+
+.pf-nav-link--active {
+  background-color: var(--color-sidebar-active);
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.pf-sidebar-footer {
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--color-sidebar-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: var(--color-sidebar-muted);
+}
+
+.pf-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pf-main {
+  flex: 1;
+  min-width: 0;
+  margin-left: 272px;
+  padding: 36px 40px 48px;
+}
+
+.pf-page-header {
+  margin-bottom: 28px;
+}
+
+.pf-page-kicker {
+  margin: 0 0 8px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.pf-page-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-text-primary);
+}
+
+.pf-page-desc {
+  margin: 8px 0 0;
+  max-width: 680px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.pf-card {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 16px;
+}
+
+.pf-card--empty {
+  border-style: dashed;
+  box-shadow: none;
+  padding: 36px 24px;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.pf-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.pf-metric-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.pf-metric-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background-color: var(--color-primary);
+}
+
+.pf-metric-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.pf-metric-value {
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--color-text-primary);
+  margin: 10px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-metric-sub {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin: 6px 0 0;
+}
+
+.pf-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.pf-table th {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.pf-table td {
+  padding: 14px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  vertical-align: middle;
+}
+
+.pf-mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+.pf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.pf-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.pf-badge--success {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.pf-badge--success .pf-badge-dot {
+  background-color: var(--color-success-dot);
+}
+
+.pf-badge--warning {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.pf-badge--warning .pf-badge-dot {
+  background-color: var(--color-warning-dot);
+}
+
+.pf-badge--danger {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.pf-badge--danger .pf-badge-dot {
+  background-color: var(--color-danger-dot);
+}
+
+.pf-badge--info {
+  background-color: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.pf-badge--info .pf-badge-dot {
+  background-color: var(--color-info-dot);
+}
+
+.pf-badge--neutral {
+  background-color: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
+}
+
+.pf-badge--neutral .pf-badge-dot {
+  background-color: var(--color-neutral-dot);
+}
+
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-family: inherit;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pf-btn--primary {
+  background-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.pf-section-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.pf-muted {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.pf-alert {
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  margin-bottom: 16px;
+}
+
+.pf-alert--error {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}

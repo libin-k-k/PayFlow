@@ -1,13 +1,15 @@
 interface PageHeaderProps {
   title: string
   description: string
+  kicker?: string
 }
 
-export function PageHeader({ title, description }: PageHeaderProps) {
+export function PageHeader({ title, description, kicker = 'Platform operations' }: PageHeaderProps) {
   return (
-    <div className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
-      <p className="mt-1 text-sm text-slate-400">{description}</p>
+    <div className="pf-page-header">
+      <p className="pf-page-kicker">{kicker}</p>
+      <h1 className="pf-page-title">{title}</h1>
+      <p className="pf-page-desc">{description}</p>
     </div>
   )
 }

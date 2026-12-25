@@ -2,10 +2,10 @@ import { PageHeader } from '../../components/PageHeader'
 
 export function DisputesPage() {
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader title="Disputes" description="Oversee platform chargeback workflows and representments." />
-      <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900 p-8 text-sm text-slate-400">
-        Disputes module scaffolded.
+      <div className="pf-card pf-card--empty">
+        Dispute operations workspace is ready. Open chargeback cases will appear here.
       </div>
     </div>
   )

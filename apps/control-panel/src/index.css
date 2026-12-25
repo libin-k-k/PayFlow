@@ -1,1 +1,5 @@
 @import "tailwindcss";
+@import "./styles/color.css";
+@import "./styles/style.css";
+@import "./styles/responsive.css";
+@import "./styles/animation.css";

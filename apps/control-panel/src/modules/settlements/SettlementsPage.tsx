@@ -2,10 +2,10 @@ import { PageHeader } from '../../components/PageHeader'
 
 export function SettlementsPage() {
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader title="Settlements" description="Approve payout batches and monitor settlement clearing." />
-      <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900 p-8 text-sm text-slate-400">
-        Settlements module scaffolded.
+      <div className="pf-card pf-card--empty">
+        Settlement operations workspace is ready. Payout batches and clearing status will appear here.
       </div>
     </div>
   )

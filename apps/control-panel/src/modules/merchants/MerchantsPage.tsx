@@ -2,10 +2,11 @@ import { PageHeader } from '../../components/PageHeader'
 
 export function MerchantsPage() {
   return (
-    <div>
+    <div className="pf-page">
       <PageHeader title="Merchants" description="Onboard, review, and manage merchant accounts." />
-      <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900 p-8 text-sm text-slate-400">
-        Merchants module scaffolded.
+      <div className="pf-card pf-card--empty">
+        Merchant operations workspace is ready. Account records will appear here once the control
+        APIs are connected.
       </div>
     </div>
   )
