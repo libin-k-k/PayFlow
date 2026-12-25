@@ -1,5 +1,7 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { StatusBadge } from '../components/StatusBadge'
 import { useApiHealth } from '../hooks/useApiHealth'
+import { useAuth } from '../hooks/useAuth'
 import type { NavItem } from '../types'
 
 const NAV_ITEMS: NavItem[] = [
@@ -16,50 +18,69 @@ const NAV_ITEMS: NavItem[] = [
 
 export function MerchantLayout() {
   const apiStatus = useApiHealth()
+  const { user, merchant, logout } = useAuth()
+  const navigate = useNavigate()
+
+  async function handleLogout() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <aside className="flex w-64 flex-col border-r border-slate-200 bg-white">
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-6">
-          <span className="text-lg font-bold tracking-tight text-indigo-600">PayFlow</span>
-          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-            Merchant
-          </span>
+    <div className="pf-shell">
+      <aside className="pf-sidebar">
+        <div className="pf-brand-bar">
+          <span className="pf-brand-title">PayFlow</span>
+          <span className="pf-brand-tag">Merchant</span>
         </div>
-        <nav className="flex-1 space-y-1 p-3">
+
+        {merchant && (
+          <div className="pf-merchant-meta">
+            <p className="pf-merchant-name">{merchant.business_name}</p>
+            <p className="pf-merchant-sub">
+              {merchant.code} ({merchant.currency})
+            </p>
+          </div>
+        )}
+
+        <nav className="pf-nav" aria-label="Merchant navigation">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
               end={item.path === '/'}
               className={({ isActive }) =>
-                `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`
+                `pf-nav-link ${isActive ? 'pf-nav-link--active' : ''}`
               }
             >
               {item.label}
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-slate-200 p-4 text-xs text-slate-500">
-          API Core:{' '}
-          <span
-            className={
-              apiStatus === 'online'
-                ? 'font-medium text-emerald-600'
-                : apiStatus === 'offline'
-                  ? 'font-medium text-amber-600'
-                  : 'font-medium text-slate-500'
-            }
-          >
-            {apiStatus}
-          </span>
+
+        <div className="pf-sidebar-footer">
+          <div className="flex items-center justify-between gap-2">
+            <span>API Core</span>
+            <StatusBadge
+              status={apiStatus === 'online' ? 'ACTIVE' : apiStatus === 'offline' ? 'FAILED' : 'PENDING'}
+            />
+          </div>
+          {user && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate">{user.email}</span>
+              <button
+                type="button"
+                className="pf-btn pf-btn--secondary pf-btn--sm"
+                onClick={handleLogout}
+              >
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
       </aside>
-      <main className="flex-1 p-8">
+
+      <main className="pf-main">
         <Outlet />
       </main>
     </div>
