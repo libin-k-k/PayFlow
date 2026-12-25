@@ -366,7 +366,7 @@ Local Compose publishes MySQL, Redis, and the Go services on `127.0.0.1` only. F
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
 
-Compose waits for health checks before starting dependents. Laravel, Nginx, the Go services, and both panels define health checks.
+Compose waits for health checks before starting dependents. Laravel, Nginx, the Go services, and both panels define health checks. Redis joins both `payflow-data` and `payflow-internal` so Laravel, the webhook engine, and the risk engine can share it.
 
 ### 8.4 Run Locally (Without Docker)
 
