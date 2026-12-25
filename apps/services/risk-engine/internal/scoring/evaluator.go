@@ -159,6 +159,7 @@ type Evaluator struct {
 	secret          []byte
 	previousSecret  []byte
 	now             func() time.Time
+	windows         *redisWindows
 }
 
 // NewEvaluator builds an evaluator with development defaults.
@@ -172,7 +173,24 @@ func NewEvaluatorFromEnv(getenv func(string) string) (*Evaluator, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewEvaluatorWithConfig(cfg), nil
+	eval := NewEvaluatorWithConfig(cfg)
+	addr := redisAddrFromEnv(getenv)
+	if addr == "" {
+		if getenv("APP_ENV") == "production" {
+			return nil, errors.New("REDIS_HOST is required in production")
+		}
+		return eval, nil
+	}
+	password := getenv("REDIS_PASSWORD")
+	if getenv("APP_ENV") == "production" && strings.TrimSpace(password) == "" {
+		return nil, errors.New("REDIS_PASSWORD is required in production")
+	}
+	windows, err := openRedisWindows(addr, password)
+	if err != nil {
+		return nil, err
+	}
+	eval.windows = windows
+	return eval, nil
 }
 
 func NewEvaluatorWithConfig(cfg Config) *Evaluator {
@@ -217,9 +235,6 @@ func (e *Evaluator) Evaluate(req EvaluationRequest) EvaluationResponse {
 		})
 	}
 
-	e.mu.Lock()
-	e.evictLocked(now)
-
 	ip, ipState := normalizeIP(req.IPAddress)
 	switch ipState {
 	case ipMissing:
@@ -237,11 +252,15 @@ func (e *Evaluator) Evaluate(req EvaluationRequest) EvaluationResponse {
 			Detail: "Client IP address was not a valid IP address.",
 		})
 	default:
-		rec := e.ipHits[ip]
-		recent := pruneTimes(rec.hits, now.Add(-e.velocityWindow))
-		recent = append(recent, now)
-		e.ipHits[ip] = ipRecord{hits: recent}
-		if len(recent) > e.velocityLimit {
+		count, err := e.recordIP(ip, now)
+		if err != nil {
+			score = 100
+			reasons = append(reasons, TriggeredRule{
+				Code:   "RISK_STORE_UNAVAILABLE",
+				Weight: 100,
+				Detail: "Velocity store is unavailable.",
+			})
+		} else if count > e.velocityLimit {
 			score += 45
 			reasons = append(reasons, TriggeredRule{
 				Code:   "IP_VELOCITY_EXCEEDED",
@@ -254,22 +273,36 @@ func (e *Evaluator) Evaluate(req EvaluationRequest) EvaluationResponse {
 	if req.MerchantID != "" && req.AmountMinor > 0 {
 		canonical := canonicalFingerprint(req)
 		currentKey := fingerprintKey(e.secret, canonical)
-		duplicate := e.fingerprintSeenLocked(currentKey, now)
-		if !duplicate && len(e.previousSecret) > 0 {
-			duplicate = e.fingerprintSeenLocked(fingerprintKey(e.previousSecret, canonical), now)
-		}
-		if duplicate {
-			score += 35
+		duplicate, err := e.recordFingerprint(currentKey, now)
+		if err != nil {
+			score = 100
 			reasons = append(reasons, TriggeredRule{
-				Code:   "DUPLICATE_FINGERPRINT",
-				Weight: 35,
-				Detail: "Matching merchant, customer, and amount observed within duplicate detection window.",
+				Code:   "RISK_STORE_UNAVAILABLE",
+				Weight: 100,
+				Detail: "Duplicate detection store is unavailable.",
 			})
+		} else {
+			if !duplicate && len(e.previousSecret) > 0 {
+				duplicate, err = e.fingerprintSeen(fingerprintKey(e.previousSecret, canonical), now)
+				if err != nil {
+					score = 100
+					reasons = append(reasons, TriggeredRule{
+						Code:   "RISK_STORE_UNAVAILABLE",
+						Weight: 100,
+						Detail: "Duplicate detection store is unavailable.",
+					})
+				}
+			}
+			if duplicate {
+				score += 35
+				reasons = append(reasons, TriggeredRule{
+					Code:   "DUPLICATE_FINGERPRINT",
+					Weight: 35,
+					Detail: "Matching merchant, customer, and amount observed within duplicate detection window.",
+				})
+			}
 		}
-		e.fingerprints[currentKey] = fingerprintRecord{seenAt: now}
 	}
-	e.enforceCapsLocked()
-	e.mu.Unlock()
 
 	if score > 100 {
 		score = 100
@@ -298,6 +331,47 @@ func (e *Evaluator) Evaluate(req EvaluationRequest) EvaluationResponse {
 		Reasons:     reasons,
 		EvaluatedAt: now,
 	}
+}
+
+func (e *Evaluator) recordIP(ip string, now time.Time) (int, error) {
+	if e.windows != nil {
+		return e.windows.hitIP(ip, now, e.velocityWindow)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.evictLocked(now)
+	rec := e.ipHits[ip]
+	recent := pruneTimes(rec.hits, now.Add(-e.velocityWindow))
+	recent = append(recent, now)
+	e.ipHits[ip] = ipRecord{hits: recent}
+	e.enforceCapsLocked()
+	return len(recent), nil
+}
+
+func (e *Evaluator) recordFingerprint(key string, now time.Time) (bool, error) {
+	if e.windows != nil {
+		return e.windows.seenFingerprint(key, now, e.duplicateWindow)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.evictLocked(now)
+	duplicate := e.fingerprintSeenLocked(key, now)
+	e.fingerprints[key] = fingerprintRecord{seenAt: now}
+	e.enforceCapsLocked()
+	return duplicate, nil
+}
+
+func (e *Evaluator) fingerprintSeen(key string, now time.Time) (bool, error) {
+	if e.windows != nil {
+		existing, err := e.windows.client.Do("GET", "payflow:risk:fp:"+key)
+		if err != nil {
+			return false, err
+		}
+		return existing != nil, nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.fingerprintSeenLocked(key, now), nil
 }
 
 func (e *Evaluator) fingerprintSeenLocked(key string, now time.Time) bool {
