@@ -18,7 +18,10 @@ class RolePermissionSeeder extends Seeder
         $permissions = [
             'dashboard.view',
             'payments.view',
+            'payments.create',
+            'payments.manage',
             'orders.view',
+            'orders.create',
             'refunds.create',
             'settlements.view',
             'disputes.manage',
@@ -50,7 +53,10 @@ class RolePermissionSeeder extends Seeder
             'merchant_owner' => [
                 'dashboard.view',
                 'payments.view',
+                'payments.create',
+                'payments.manage',
                 'orders.view',
+                'orders.create',
                 'refunds.create',
                 'settlements.view',
                 'disputes.manage',
@@ -70,7 +76,10 @@ class RolePermissionSeeder extends Seeder
             'merchant_developer' => [
                 'dashboard.view',
                 'payments.view',
+                'payments.create',
+                'payments.manage',
                 'orders.view',
+                'orders.create',
                 'api_keys.view',
                 'api_keys.create',
                 'api_keys.revoke',
