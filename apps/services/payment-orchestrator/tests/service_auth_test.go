@@ -56,6 +56,7 @@ func TestSensitiveRoutesRejectUnauthenticatedCallers(t *testing.T) {
 		{http.MethodPost, "/v1/payments/process"},
 		{http.MethodPost, "/v1/payments/inquire"},
 		{http.MethodGet, "/v1/providers/status"},
+		{http.MethodGet, "/v1/providers/routing"},
 	} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, bytes.NewReader([]byte(`{}`))))

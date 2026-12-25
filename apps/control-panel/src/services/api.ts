@@ -2,14 +2,18 @@ import type {
   AdminUser,
   AuditLogRecord,
   DeadLetterItem,
+  DisputeRecord,
   LoginPayload,
   MerchantRecord,
   Paginated,
   PaymentRecord,
   ProviderStatusResponse,
+  ReconciliationRunRecord,
   ReplayResult,
   RiskEvaluation,
+  RoutingPlanResponse,
   ServiceHealth,
+  SettlementRecord,
   SystemHealthResponse,
 } from '../types'
 
@@ -194,6 +198,10 @@ export function fetchProviderStatus(): Promise<ProviderStatusResponse> {
   return requestJson<ProviderStatusResponse>('/admin/providers/status')
 }
 
+export function fetchRoutingPlan(): Promise<RoutingPlanResponse> {
+  return requestJson<RoutingPlanResponse>('/admin/providers/routing')
+}
+
 export async function fetchWebhookDlq(): Promise<{ items: DeadLetterItem[] }> {
   return requestJson<{ items: DeadLetterItem[] }>('/admin/webhooks/dlq')
 }
@@ -254,6 +262,93 @@ export function fetchPayments(params: {
     })}`,
     { signal: params.signal },
   )
+}
+
+export function fetchKycMerchants(params: {
+  kyc_status?: string
+  page?: number
+  per_page?: number
+  signal?: AbortSignal
+} = {}): Promise<Paginated<MerchantRecord>> {
+  return requestJson<Paginated<MerchantRecord>>(
+    `/admin/kyc${queryString({
+      kyc_status: params.kyc_status,
+      page: params.page,
+      per_page: params.per_page,
+    })}`,
+    { signal: params.signal },
+  )
+}
+
+export function updateMerchantKyc(
+  merchantId: string,
+  payload: { kyc_status: 'PENDING' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED'; reason: string },
+): Promise<MerchantRecord> {
+  return requestJson<MerchantRecord>(`/admin/merchants/${encodeURIComponent(merchantId)}/kyc`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function fetchSettlements(params: {
+  status?: string
+  merchant_id?: string
+  page?: number
+  per_page?: number
+  signal?: AbortSignal
+} = {}): Promise<Paginated<SettlementRecord>> {
+  return requestJson<Paginated<SettlementRecord>>(
+    `/admin/settlements${queryString({
+      status: params.status,
+      merchant_id: params.merchant_id,
+      page: params.page,
+      per_page: params.per_page,
+    })}`,
+    { signal: params.signal },
+  )
+}
+
+export function fetchReconciliationRuns(params: {
+  status?: string
+  merchant_id?: string
+  page?: number
+  per_page?: number
+  signal?: AbortSignal
+} = {}): Promise<Paginated<ReconciliationRunRecord>> {
+  return requestJson<Paginated<ReconciliationRunRecord>>(
+    `/admin/reconciliation/runs${queryString({
+      status: params.status,
+      merchant_id: params.merchant_id,
+      page: params.page,
+      per_page: params.per_page,
+    })}`,
+    { signal: params.signal },
+  )
+}
+
+export function fetchDisputes(params: {
+  status?: string
+  merchant_id?: string
+  page?: number
+  per_page?: number
+  signal?: AbortSignal
+} = {}): Promise<Paginated<DisputeRecord>> {
+  return requestJson<Paginated<DisputeRecord>>(
+    `/admin/disputes${queryString({
+      status: params.status,
+      merchant_id: params.merchant_id,
+      page: params.page,
+      per_page: params.per_page,
+    })}`,
+    { signal: params.signal },
+  )
+}
+
+export function resolveDispute(
+  disputeId: string,
+  payload: { status: 'UNDER_REVIEW' | 'WON' | 'LOST'; evidence_notes?: string },
+): Promise<DisputeRecord> {
+  return postJson<DisputeRecord>(`/admin/disputes/${encodeURIComponent(disputeId)}/resolve`, payload)
 }
 
 export function fetchAuditLogs(params: {

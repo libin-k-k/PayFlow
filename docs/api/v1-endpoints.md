@@ -89,6 +89,13 @@ Go service calls go through Laravel, which signs them with `INTERNAL_LARAVEL_SER
 |---|---|---|---|
 | `GET` | `/admin/system-health` | `platform.providers.view` | Coarse `ONLINE` or `OFFLINE` status for each service |
 | `GET` | `/admin/providers/status` | `platform.providers.view` | Circuit breaker state per provider (proxied to the orchestrator) |
+| `GET` | `/admin/providers/routing` | `platform.providers.view` | Live failover order, supported methods, and circuit state |
+| `GET` | `/admin/kyc` | `platform.kyc.view` | Merchant KYC list (`?kyc_status=`, `?per_page=`) |
+| `PATCH` | `/admin/merchants/{id}/kyc` | `platform.kyc.manage` | Set KYC status with a required `reason`. Writes an audit log entry. |
+| `GET` | `/admin/settlements` | `platform.settlements.view` | Settlement batches across merchants |
+| `GET` | `/admin/reconciliation/runs` | `platform.reconciliation.view` | Reconciliation runs across merchants |
+| `GET` | `/admin/disputes` | `platform.disputes.view` | Dispute list across merchants |
+| `POST` | `/admin/disputes/{id}/resolve` | `platform.disputes.manage` | Set `UNDER_REVIEW`, `WON`, or `LOST`. Writes an audit log entry. |
 | `GET` | `/admin/webhooks/dlq` | `platform.webhooks.view` | Dead-lettered webhook events (proxied to the webhook engine) |
 | `POST` | `/admin/webhooks/dlq/{eventId}/replay` | `platform.webhooks.manage` | Replay a dead-lettered event. Writes an audit log entry. A failed replay (`DEAD_LETTERED` or `REJECTED`) is returned as data with its outcome. |
 | `POST` | `/admin/risk/evaluate` | `platform.risk.evaluate` | Explainable risk decision for a payment attempt (proxied to the risk engine) |
@@ -116,6 +123,7 @@ Webhook targets must be `https` URLs that resolve to public addresses. Loopback,
 | `POST` | `/v1/payments/process` | Route and execute payment with circuit breakers and timeout handling |
 | `POST` | `/v1/payments/inquire` | Provider status inquiry for timeout recovery |
 | `GET` | `/v1/providers/status` | Per-provider circuit breaker states (`CLOSED`, `OPEN`, `HALF_OPEN`) |
+| `GET` | `/v1/providers/routing` | Live failover order, supported methods, and circuit state |
 
 ### Webhook Engine (`http://localhost:8082`)
 

@@ -60,6 +60,28 @@ func (r *Router) ByName(name string) (providers.Gateway, error) {
 	return nil, ErrNoProviderAvailable
 }
 
+// Route describes one provider in failover order.
+type Route struct {
+	Name     string   `json:"name"`
+	Methods  []string `json:"methods"`
+	Circuit  string   `json:"circuit"`
+	Priority int      `json:"priority"`
+}
+
+// Plan returns the live provider order used by Select.
+func (r *Router) Plan() []Route {
+	out := make([]Route, 0, len(r.gateways))
+	for i, g := range r.gateways {
+		out = append(out, Route{
+			Name:     g.Name(),
+			Methods:  append([]string(nil), g.SupportedMethods()...),
+			Circuit:  string(r.breakers.ForProvider(g.Name()).State()),
+			Priority: i + 1,
+		})
+	}
+	return out
+}
+
 func (r *Router) isHealthy(provider string) bool {
 	return r.breakers.ForProvider(provider).Available()
 }

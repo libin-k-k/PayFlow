@@ -11,6 +11,8 @@ Route::prefix('admin')->middleware(['auth:api'])->group(function (): void {
 
     Route::get('/providers/status', [PlatformAdminController::class, 'providerStatus'])
         ->middleware('permission:platform.providers.view,api');
+    Route::get('/providers/routing', [PlatformAdminController::class, 'routingPlan'])
+        ->middleware('permission:platform.providers.view,api');
 
     Route::get('/webhooks/dlq', [PlatformAdminController::class, 'webhookDeadLetters'])
         ->middleware('permission:platform.webhooks.view,api');
@@ -30,4 +32,20 @@ Route::prefix('admin')->middleware(['auth:api'])->group(function (): void {
 
     Route::get('/audit-logs', [PlatformAdminController::class, 'auditLogs'])
         ->middleware('permission:platform.audit.view,api');
+
+    Route::get('/kyc', [PlatformAdminController::class, 'kycMerchants'])
+        ->middleware('permission:platform.kyc.view,api');
+    Route::patch('/merchants/{id}/kyc', [PlatformAdminController::class, 'updateMerchantKyc'])
+        ->middleware('permission:platform.kyc.manage,api');
+
+    Route::get('/settlements', [PlatformAdminController::class, 'settlements'])
+        ->middleware('permission:platform.settlements.view,api');
+
+    Route::get('/reconciliation/runs', [PlatformAdminController::class, 'reconciliationRuns'])
+        ->middleware('permission:platform.reconciliation.view,api');
+
+    Route::get('/disputes', [PlatformAdminController::class, 'disputes'])
+        ->middleware('permission:platform.disputes.view,api');
+    Route::post('/disputes/{id}/resolve', [PlatformAdminController::class, 'resolveDispute'])
+        ->middleware('permission:platform.disputes.manage,api');
 });

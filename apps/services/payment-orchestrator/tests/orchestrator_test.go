@@ -203,4 +203,36 @@ func TestHTTPProcessAndProvidersStatusEndpoints(t *testing.T) {
 	if statusRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on /v1/providers/status, got %d", statusRec.Code)
 	}
+
+	routingReq := signedRequest(t, http.MethodGet, "/v1/providers/routing", nil)
+	routingRec := httptest.NewRecorder()
+	handler.ServeHTTP(routingRec, routingReq)
+	if routingRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /v1/providers/routing, got %d", routingRec.Code)
+	}
+	var routingBody struct {
+		Routes []struct {
+			Name     string   `json:"name"`
+			Priority int      `json:"priority"`
+			Methods  []string `json:"methods"`
+		} `json:"routes"`
+	}
+	if err := json.Unmarshal(routingRec.Body.Bytes(), &routingBody); err != nil {
+		t.Fatalf("failed to decode routing plan: %v", err)
+	}
+	if len(routingBody.Routes) == 0 || routingBody.Routes[0].Priority != 1 {
+		t.Fatalf("expected ordered routing plan, got %+v", routingBody.Routes)
+	}
+
+	inquireBody, _ := json.Marshal(domain.InquiryRequest{
+		PaymentID:         result.PaymentID,
+		Provider:          result.Provider,
+		ProviderReference: result.ProviderReference,
+	})
+	inquireReq := signedRequest(t, http.MethodPost, "/v1/payments/inquire", inquireBody)
+	inquireRec := httptest.NewRecorder()
+	handler.ServeHTTP(inquireRec, inquireReq)
+	if inquireRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on authorized inquire, got %d: %s", inquireRec.Code, inquireRec.Body.String())
+	}
 }

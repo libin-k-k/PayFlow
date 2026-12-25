@@ -3,8 +3,11 @@
 namespace App\Modules\Platform\Application\Services;
 
 use App\Models\AuditLog;
+use App\Models\Dispute;
 use App\Models\Merchant;
 use App\Models\Payment;
+use App\Models\ReconciliationRun;
+use App\Models\Settlement;
 use App\Models\User;
 use App\Modules\Audit\Application\Services\AuditLogger;
 use App\Shared\Exceptions\UpstreamRejectedException;
@@ -67,6 +70,14 @@ final class PlatformAdminService
     public function providerStatus(): array
     {
         return $this->ensureSuccess($this->internal->get('orchestrator', '/v1/providers/status'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function routingPlan(): array
+    {
+        return $this->ensureSuccess($this->internal->get('orchestrator', '/v1/providers/routing'));
     }
 
     /**
@@ -193,6 +204,205 @@ final class PlatformAdminService
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($this->perPage($filters));
+    }
+
+    /**
+     * @param  array{kyc_status?: string|null, per_page?: int|string|null}  $filters
+     */
+    public function kycMerchants(array $filters): LengthAwarePaginator
+    {
+        return Merchant::query()
+            ->select(['id', 'code', 'business_name', 'status', 'kyc_status', 'currency', 'settlement_cycle', 'created_at'])
+            ->when(
+                isset($filters['kyc_status']) && $filters['kyc_status'] !== '',
+                fn ($query) => $query->where('kyc_status', $filters['kyc_status']),
+            )
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->paginate($this->perPage($filters));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function updateMerchantKyc(string $merchantId, string $kycStatus, string $reason, User $actor, ?string $requestId): array
+    {
+        return DB::transaction(function () use ($merchantId, $kycStatus, $reason, $actor, $requestId): array {
+            $merchant = Merchant::query()
+                ->whereKey($merchantId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $previous = $merchant->kyc_status;
+
+            if ($previous !== $kycStatus) {
+                $merchant->forceFill(['kyc_status' => $kycStatus])->save();
+
+                $this->audit->record(
+                    merchantId: $merchant->id,
+                    actorUserId: $actor->id,
+                    action: 'merchant.kyc.updated',
+                    resourceType: 'merchant',
+                    resourceId: $merchant->id,
+                    metadata: [
+                        'from' => $previous,
+                        'to' => $kycStatus,
+                        'reason' => $reason,
+                    ],
+                    requestId: $requestId,
+                );
+            }
+
+            return $this->formatMerchant($merchant);
+        });
+    }
+
+    /**
+     * @param  array{status?: string|null, merchant_id?: string|null, per_page?: int|string|null}  $filters
+     */
+    public function settlements(array $filters): LengthAwarePaginator
+    {
+        return Settlement::query()
+            ->when(
+                isset($filters['status']) && $filters['status'] !== '',
+                fn ($query) => $query->where('status', $filters['status']),
+            )
+            ->when(
+                isset($filters['merchant_id']) && $filters['merchant_id'] !== '',
+                fn ($query) => $query->where('merchant_id', $filters['merchant_id']),
+            )
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($this->perPage($filters));
+    }
+
+    /**
+     * @param  array{status?: string|null, merchant_id?: string|null, per_page?: int|string|null}  $filters
+     */
+    public function reconciliationRuns(array $filters): LengthAwarePaginator
+    {
+        return ReconciliationRun::query()
+            ->when(
+                isset($filters['status']) && $filters['status'] !== '',
+                fn ($query) => $query->where('status', $filters['status']),
+            )
+            ->when(
+                isset($filters['merchant_id']) && $filters['merchant_id'] !== '',
+                fn ($query) => $query->where('merchant_id', $filters['merchant_id']),
+            )
+            ->orderByDesc('executed_at')
+            ->orderByDesc('id')
+            ->paginate($this->perPage($filters));
+    }
+
+    /**
+     * @param  array{status?: string|null, merchant_id?: string|null, per_page?: int|string|null}  $filters
+     */
+    public function disputes(array $filters): LengthAwarePaginator
+    {
+        return Dispute::query()
+            ->when(
+                isset($filters['status']) && $filters['status'] !== '',
+                fn ($query) => $query->where('status', $filters['status']),
+            )
+            ->when(
+                isset($filters['merchant_id']) && $filters['merchant_id'] !== '',
+                fn ($query) => $query->where('merchant_id', $filters['merchant_id']),
+            )
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($this->perPage($filters));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function resolveDispute(string $disputeId, string $status, ?string $evidenceNotes, User $actor, ?string $requestId): array
+    {
+        return DB::transaction(function () use ($disputeId, $status, $evidenceNotes, $actor, $requestId): array {
+            $dispute = Dispute::query()
+                ->whereKey($disputeId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $isFinal = in_array($status, ['WON', 'LOST'], true);
+            $dispute->forceFill([
+                'status' => $status,
+                'evidence_notes' => $evidenceNotes ?? $dispute->evidence_notes,
+                'resolved_at' => $isFinal ? now() : $dispute->resolved_at,
+            ])->save();
+
+            $this->audit->record(
+                merchantId: $dispute->merchant_id,
+                actorUserId: $actor->id,
+                action: 'dispute.updated',
+                resourceType: 'dispute',
+                resourceId: $dispute->id,
+                metadata: ['status' => $dispute->status],
+                requestId: $requestId,
+            );
+
+            return $this->formatDispute($dispute);
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function formatSettlement(Settlement $settlement): array
+    {
+        return [
+            'id' => $settlement->id,
+            'merchant_id' => $settlement->merchant_id,
+            'batch_reference' => $settlement->batch_reference,
+            'gross_amount_minor' => $settlement->gross_amount_minor,
+            'fee_amount_minor' => $settlement->fee_amount_minor,
+            'net_amount_minor' => $settlement->net_amount_minor,
+            'currency' => $settlement->currency,
+            'status' => $settlement->status,
+            'payout_reference' => $settlement->payout_reference,
+            'settled_at' => $settlement->settled_at?->toIso8601String(),
+            'created_at' => $settlement->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function formatReconciliationRun(ReconciliationRun $run): array
+    {
+        return [
+            'id' => $run->id,
+            'merchant_id' => $run->merchant_id,
+            'provider_name' => $run->provider_name,
+            'matched_count' => $run->matched_count,
+            'mismatched_count' => $run->mismatched_count,
+            'missing_in_provider_count' => $run->missing_in_provider_count,
+            'missing_in_payflow_count' => $run->missing_in_payflow_count,
+            'discrepancies' => $run->discrepancies,
+            'status' => $run->status,
+            'executed_at' => $run->executed_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function formatDispute(Dispute $dispute): array
+    {
+        return [
+            'id' => $dispute->id,
+            'merchant_id' => $dispute->merchant_id,
+            'payment_id' => $dispute->payment_id,
+            'dispute_reference' => $dispute->dispute_reference,
+            'amount_minor' => $dispute->amount_minor,
+            'currency' => $dispute->currency,
+            'reason' => $dispute->reason,
+            'status' => $dispute->status,
+            'evidence_notes' => $dispute->evidence_notes,
+            'resolved_at' => $dispute->resolved_at?->toIso8601String(),
+            'created_at' => $dispute->created_at?->toIso8601String(),
+        ];
     }
 
     /**

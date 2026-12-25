@@ -30,6 +30,11 @@ class PlatformAdminController extends Controller
         return ApiResponse::success($this->admin->providerStatus(), $request);
     }
 
+    public function routingPlan(Request $request): JsonResponse
+    {
+        return ApiResponse::success($this->admin->routingPlan(), $request);
+    }
+
     public function webhookDeadLetters(Request $request): JsonResponse
     {
         return ApiResponse::success($this->admin->webhookDeadLetters(), $request);
@@ -114,6 +119,105 @@ class PlatformAdminController extends Controller
             ]),
             $request,
         );
+    }
+
+    public function kycMerchants(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'kyc_status' => ['nullable', Rule::in(['PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED'])],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $page = $this->admin->kycMerchants($filters);
+
+        return ApiResponse::success(
+            $this->admin->formatPaginator($page, fn ($merchant) => $this->admin->formatMerchant($merchant)),
+            $request,
+        );
+    }
+
+    public function updateMerchantKyc(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'kyc_status' => ['required', 'string', Rule::in(['PENDING', 'UNDER_REVIEW', 'VERIFIED', 'REJECTED'])],
+            'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ]);
+
+        $merchant = $this->admin->updateMerchantKyc(
+            merchantId: $id,
+            kycStatus: $validated['kyc_status'],
+            reason: $validated['reason'],
+            actor: $this->actor($request),
+            requestId: $this->requestId($request),
+        );
+
+        return ApiResponse::success($merchant, $request);
+    }
+
+    public function settlements(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', 'max:32'],
+            'merchant_id' => ['nullable', 'string', 'max:36'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $page = $this->admin->settlements($filters);
+
+        return ApiResponse::success(
+            $this->admin->formatPaginator($page, fn ($settlement) => $this->admin->formatSettlement($settlement)),
+            $request,
+        );
+    }
+
+    public function reconciliationRuns(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', 'max:32'],
+            'merchant_id' => ['nullable', 'string', 'max:36'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $page = $this->admin->reconciliationRuns($filters);
+
+        return ApiResponse::success(
+            $this->admin->formatPaginator($page, fn ($run) => $this->admin->formatReconciliationRun($run)),
+            $request,
+        );
+    }
+
+    public function disputes(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', 'max:32'],
+            'merchant_id' => ['nullable', 'string', 'max:36'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $page = $this->admin->disputes($filters);
+
+        return ApiResponse::success(
+            $this->admin->formatPaginator($page, fn ($dispute) => $this->admin->formatDispute($dispute)),
+            $request,
+        );
+    }
+
+    public function resolveDispute(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'string', Rule::in(['UNDER_REVIEW', 'WON', 'LOST'])],
+            'evidence_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $dispute = $this->admin->resolveDispute(
+            disputeId: $id,
+            status: $validated['status'],
+            evidenceNotes: $validated['evidence_notes'] ?? null,
+            actor: $this->actor($request),
+            requestId: $this->requestId($request),
+        );
+
+        return ApiResponse::success($dispute, $request);
     }
 
     public function auditLogs(Request $request): JsonResponse

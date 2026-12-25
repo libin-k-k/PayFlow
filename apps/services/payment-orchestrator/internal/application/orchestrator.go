@@ -123,3 +123,7 @@ func (o *Orchestrator) Inquire(ctx context.Context, req domain.InquiryRequest) (
 func (o *Orchestrator) ProviderStates() map[string]resilience.CircuitState {
 	return o.breakers.States()
 }
+
+func (o *Orchestrator) RoutingPlan() []routing.Route {
+	return o.router.Plan()
+}

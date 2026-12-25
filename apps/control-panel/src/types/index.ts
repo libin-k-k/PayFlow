@@ -25,6 +25,16 @@ export interface ProviderStatusResponse {
   providers: Record<string, string>
 }
 
+export interface RoutingPlanResponse {
+  service: string
+  routes: Array<{
+    name: string
+    methods: string[]
+    circuit: string
+    priority: number
+  }>
+}
+
 export interface DeadLetterItem {
   event: {
     event_id: string
@@ -111,6 +121,46 @@ export interface PaymentRecord {
   provider_name: string
   provider_reference: string | null
   captured_at: string | null
+  created_at: string | null
+}
+
+export interface SettlementRecord {
+  id: string
+  merchant_id: string
+  batch_reference: string
+  gross_amount_minor: number
+  fee_amount_minor: number
+  net_amount_minor: number
+  currency: string
+  status: string
+  payout_reference: string | null
+  settled_at: string | null
+  created_at: string | null
+}
+
+export interface ReconciliationRunRecord {
+  id: string
+  merchant_id: string
+  provider_name: string
+  matched_count: number
+  mismatched_count: number
+  missing_in_provider_count: number
+  missing_in_payflow_count: number
+  status: string
+  executed_at: string | null
+}
+
+export interface DisputeRecord {
+  id: string
+  merchant_id: string
+  payment_id: string
+  dispute_reference: string
+  amount_minor: number
+  currency: string
+  reason: string
+  status: string
+  evidence_notes: string | null
+  resolved_at: string | null
   created_at: string | null
 }
 

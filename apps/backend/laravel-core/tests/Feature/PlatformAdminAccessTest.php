@@ -57,6 +57,18 @@ class PlatformAdminAccessTest extends TestCase
             ]],
             'payment list' => ['GET', '/api/v1/admin/payments', []],
             'audit log list' => ['GET', '/api/v1/admin/audit-logs', []],
+            'routing plan' => ['GET', '/api/v1/admin/providers/routing', []],
+            'kyc list' => ['GET', '/api/v1/admin/kyc', []],
+            'kyc update' => ['PATCH', "/api/v1/admin/merchants/{$merchantId}/kyc", [
+                'kyc_status' => 'UNDER_REVIEW',
+                'reason' => 'Documents pending',
+            ]],
+            'settlement list' => ['GET', '/api/v1/admin/settlements', []],
+            'reconciliation list' => ['GET', '/api/v1/admin/reconciliation/runs', []],
+            'dispute list' => ['GET', '/api/v1/admin/disputes', []],
+            'dispute resolve' => ['POST', '/api/v1/admin/disputes/dsp_missing/resolve', [
+                'status' => 'UNDER_REVIEW',
+            ]],
         ];
     }
 
@@ -93,6 +105,11 @@ class PlatformAdminAccessTest extends TestCase
         $this->getJson('/api/v1/admin/payments')->assertOk();
         $this->getJson('/api/v1/admin/audit-logs')->assertOk();
         $this->getJson('/api/v1/admin/providers/status')->assertOk();
+        $this->getJson('/api/v1/admin/providers/routing')->assertOk();
+        $this->getJson('/api/v1/admin/kyc')->assertOk();
+        $this->getJson('/api/v1/admin/settlements')->assertOk();
+        $this->getJson('/api/v1/admin/reconciliation/runs')->assertOk();
+        $this->getJson('/api/v1/admin/disputes')->assertOk();
         $this->getJson('/api/v1/admin/webhooks/dlq')->assertOk();
 
         $this->postJson('/api/v1/admin/webhooks/dlq/evt_dlq_001/replay')->assertForbidden();
@@ -104,6 +121,13 @@ class PlatformAdminAccessTest extends TestCase
         $this->patchJson('/api/v1/admin/merchants/mch_acme_01/status', [
             'status' => 'SUSPENDED',
             'reason' => 'Viewer should not change status',
+        ])->assertForbidden();
+        $this->patchJson('/api/v1/admin/merchants/mch_acme_01/kyc', [
+            'kyc_status' => 'REJECTED',
+            'reason' => 'Viewer should not change KYC',
+        ])->assertForbidden();
+        $this->postJson('/api/v1/admin/disputes/dsp_missing/resolve', [
+            'status' => 'WON',
         ])->assertForbidden();
 
         $this->assertSame('ACTIVE', Merchant::query()->where('code', 'mch_acme_01')->value('status'));

@@ -333,7 +333,7 @@ The sensitive endpoints of the Go services accept only requests signed by `larav
 
 Missing or invalid credentials return `401`. A valid caller outside the endpoint allowlist returns `403`. `/health` and `/metrics` stay public. Request bodies are capped at 1 MiB.
 
-Browsers never receive these secrets. The Control Panel calls `/api/v1/admin/*` on Laravel, and Laravel signs the request to the Go service (`providers`, `webhooks/dlq`, `risk/evaluate`, and `system-health`).
+Browsers never receive these secrets. The Control Panel calls `/api/v1/admin/*` on Laravel, and Laravel signs the request to the Go service (`providers`, `providers/routing`, `webhooks/dlq`, `risk/evaluate`, and `system-health`). Laravel also exposes admin routes for KYC, settlements, reconciliation, and disputes.
 
 ### 8.3 Run with Docker Compose
 

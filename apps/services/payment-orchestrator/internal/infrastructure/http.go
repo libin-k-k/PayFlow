@@ -68,6 +68,13 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator, cfg security
 		})
 	})))
 
+	mux.Handle("GET /v1/providers/routing", requireCore(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"service": "payment-orchestrator",
+			"routes":  orch.RoutingPlan(),
+		})
+	})))
+
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		_, _ = fmt.Fprintln(w, "# HELP payflow_orchestrator_up Service health indicator.")
