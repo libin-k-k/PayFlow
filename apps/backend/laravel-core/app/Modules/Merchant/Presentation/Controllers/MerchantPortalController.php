@@ -8,8 +8,11 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Settlement;
 use App\Modules\Merchant\Application\Commands\CreateApiKeyCommand;
+use App\Modules\Merchant\Application\Commands\UpdateMerchantProfileCommand;
 use App\Modules\Merchant\Application\Handlers\CreateApiKeyHandler;
+use App\Modules\Merchant\Application\Handlers\UpdateMerchantProfileHandler;
 use App\Modules\Merchant\Presentation\Requests\CreateApiKeyRequest;
+use App\Modules\Merchant\Presentation\Requests\UpdateMerchantProfileRequest;
 use App\Shared\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -207,6 +210,39 @@ class MerchantPortalController extends Controller
             'status' => $key->status,
             'revoked_at' => $key->revoked_at?->toIso8601String(),
         ], $request);
+    }
+
+    public function profile(Request $request): JsonResponse
+    {
+        $merchant = $request->attributes->get('authenticated_merchant');
+
+        return ApiResponse::success([
+            'id' => $merchant->id,
+            'code' => $merchant->code,
+            'business_name' => $merchant->business_name,
+            'legal_name' => $merchant->legal_name,
+            'email' => $merchant->email,
+            'status' => $merchant->status,
+            'kyc_status' => $merchant->kyc_status,
+            'currency' => $merchant->currency,
+            'settlement_cycle' => $merchant->settlement_cycle,
+            'updated_at' => $merchant->updated_at?->toIso8601String(),
+        ], $request);
+    }
+
+    public function updateProfile(
+        UpdateMerchantProfileRequest $request,
+        UpdateMerchantProfileHandler $handler,
+    ): JsonResponse {
+        $merchantId = (string) $request->attributes->get('authenticated_merchant_id');
+
+        $result = $handler->handle(new UpdateMerchantProfileCommand(
+            merchantId: $merchantId,
+            businessName: (string) $request->validated('business_name'),
+            email: (string) $request->validated('email'),
+        ));
+
+        return ApiResponse::success($result, $request);
     }
 
     private function formatPayment(Payment $payment): array

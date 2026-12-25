@@ -25,6 +25,7 @@ class RolePermissionSeeder extends Seeder
             'api_keys.view',
             'api_keys.create',
             'api_keys.revoke',
+            'merchant.profile.update',
             'platform.merchants.manage',
             'platform.audit.view',
         ];
@@ -56,6 +57,7 @@ class RolePermissionSeeder extends Seeder
                 'api_keys.view',
                 'api_keys.create',
                 'api_keys.revoke',
+                'merchant.profile.update',
             ],
             'merchant_finance' => [
                 'dashboard.view',

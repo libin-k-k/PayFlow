@@ -134,6 +134,8 @@ cd apps/control-panel && npm install && npm run dev
 - `GET http://localhost:8000/api/v1/auth/me` - Current authenticated merchant session
 - `POST http://localhost:8000/api/v1/auth/logout` - Revoke current merchant session
 - `GET http://localhost:8000/api/v1/merchant/dashboard` - Merchant KPI summary and recent payments
+- `GET http://localhost:8000/api/v1/merchant/profile` - Authenticated merchant profile details
+- `PATCH http://localhost:8000/api/v1/merchant/profile` - Update merchant business name and contact email
 - `GET http://localhost:8000/api/v1/merchant/payments` - Tenant-scoped payments list (`?status=CAPTURED`)
 - `GET http://localhost:8000/api/v1/merchant/orders` - Tenant-scoped orders list
 - `GET http://localhost:8000/api/v1/merchant/settlements` - Tenant-scoped settlement batches

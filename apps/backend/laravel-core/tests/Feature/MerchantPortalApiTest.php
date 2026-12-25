@@ -267,4 +267,74 @@ class MerchantPortalApiTest extends TestCase
             ])
             ->assertForbidden();
     }
+
+    public function test_merchant_owner_can_view_and_update_profile(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $token = (string) $this->postJson('/api/v1/auth/login', [
+            'email' => 'merchant@acme.test',
+            'password' => 'PayFlow@2026',
+        ])->assertOk()->json('data.token');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/merchant/profile')
+            ->assertOk()
+            ->assertJsonPath('data.code', 'mch_acme_01')
+            ->assertJsonPath('data.business_name', 'Acme Commerce Pvt Ltd');
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/merchant/profile', [
+                'business_name' => 'Acme Commerce India Pvt Ltd',
+                'email' => 'finance@acme.test',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.business_name', 'Acme Commerce India Pvt Ltd')
+            ->assertJsonPath('data.email', 'finance@acme.test');
+
+        $this->assertDatabaseHas('merchants', [
+            'code' => 'mch_acme_01',
+            'business_name' => 'Acme Commerce India Pvt Ltd',
+            'email' => 'finance@acme.test',
+        ]);
+
+        // Invalid email is rejected.
+        $this->withToken($token)
+            ->patchJson('/api/v1/merchant/profile', [
+                'business_name' => 'Acme Commerce India Pvt Ltd',
+                'email' => 'not-an-email',
+            ])
+            ->assertUnprocessable();
+    }
+
+    public function test_viewer_can_view_but_cannot_update_merchant_profile(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $acme = Merchant::query()->where('code', 'mch_acme_01')->firstOrFail();
+        $viewer = User::query()->create([
+            'name' => 'Profile Viewer',
+            'email' => 'profileviewer@acme.test',
+            'password' => Hash::make('PayFlow@2026'),
+            'email_verified_at' => now(),
+        ]);
+        $acme->users()->attach($viewer->id, ['role' => 'viewer']);
+        $viewer->syncRoles(['merchant_viewer']);
+
+        $token = (string) $this->postJson('/api/v1/auth/login', [
+            'email' => 'profileviewer@acme.test',
+            'password' => 'PayFlow@2026',
+        ])->assertOk()->json('data.token');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/merchant/profile')
+            ->assertOk();
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/merchant/profile', [
+                'business_name' => 'Should Fail',
+                'email' => 'fail@acme.test',
+            ])
+            ->assertForbidden();
+    }
 }

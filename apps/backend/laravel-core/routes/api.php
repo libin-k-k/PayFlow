@@ -22,6 +22,10 @@ Route::prefix('v1')->group(function (): void {
         Route::prefix('merchant')->middleware('merchant.context')->group(function (): void {
             Route::get('/dashboard', [MerchantPortalController::class, 'dashboard'])
                 ->middleware('permission:dashboard.view,api');
+            Route::get('/profile', [MerchantPortalController::class, 'profile'])
+                ->middleware('permission:dashboard.view,api');
+            Route::patch('/profile', [MerchantPortalController::class, 'updateProfile'])
+                ->middleware('permission:merchant.profile.update,api');
             Route::get('/payments', [MerchantPortalController::class, 'payments'])
                 ->middleware('permission:payments.view,api');
             Route::get('/orders', [MerchantPortalController::class, 'orders'])
