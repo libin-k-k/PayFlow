@@ -31,6 +31,7 @@ func main() {
 		Handler:           infrastructure.NewHTTPHandler(httpCfg),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
