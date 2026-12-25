@@ -15,13 +15,12 @@ export function SettingsPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   const loadProfile = useCallback(async () => {
-    setIsLoading(true)
-    setErrorMessage(null)
     try {
       const data = await fetchMerchantProfile()
       setProfile(data)
       setBusinessName(data.business_name)
       setEmail(data.email ?? '')
+      setErrorMessage(null)
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to load merchant profile.')
     } finally {

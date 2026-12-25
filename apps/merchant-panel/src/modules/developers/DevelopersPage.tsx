@@ -22,11 +22,10 @@ export function DevelopersPage() {
   const [copiedSecret, setCopiedSecret] = useState(false)
 
   const loadKeys = useCallback(async () => {
-    setIsLoading(true)
-    setErrorMessage(null)
     try {
       const res = await fetchApiKeys()
       setItems(res.items)
+      setErrorMessage(null)
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to load API keys.')
     } finally {

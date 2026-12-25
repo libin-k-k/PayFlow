@@ -17,8 +17,6 @@ export function TransactionsPage() {
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
-      setIsLoading(true)
-      setErrorMessage(null)
       try {
         const result = await fetchPayments({
           status: statusFilter === 'ALL' ? undefined : statusFilter,
@@ -28,6 +26,7 @@ export function TransactionsPage() {
         })
         setItems(result.items)
         setPagination(result.pagination)
+        setErrorMessage(null)
       } catch (err) {
         if (signal?.aborted) {
           return
@@ -66,6 +65,8 @@ export function TransactionsPage() {
             type="button"
             className={`pf-filter-chip ${statusFilter === status ? 'pf-filter-chip--active' : ''}`}
             onClick={() => {
+              setIsLoading(true)
+              setErrorMessage(null)
               setPage(1)
               setStatusFilter(status)
             }}
@@ -117,7 +118,11 @@ export function TransactionsPage() {
               type="button"
               className="pf-btn pf-btn--ghost pf-btn--sm"
               disabled={page <= 1 || isLoading}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              onClick={() => {
+                setIsLoading(true)
+                setErrorMessage(null)
+                setPage((current) => Math.max(1, current - 1))
+              }}
             >
               Previous
             </button>
@@ -128,7 +133,11 @@ export function TransactionsPage() {
               type="button"
               className="pf-btn pf-btn--ghost pf-btn--sm"
               disabled={page >= pagination.last_page || isLoading}
-              onClick={() => setPage((current) => current + 1)}
+              onClick={() => {
+                setIsLoading(true)
+                setErrorMessage(null)
+                setPage((current) => current + 1)
+              }}
             >
               Next
             </button>

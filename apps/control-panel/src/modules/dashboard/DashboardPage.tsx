@@ -21,8 +21,6 @@ export function DashboardPage() {
     const controller = new AbortController()
 
     async function load() {
-      setIsLoading(true)
-      setErrorMessage(null)
       const next: DashboardMetric[] = []
 
       try {
@@ -56,6 +54,7 @@ export function DashboardPage() {
 
         if (!controller.signal.aborted) {
           setMetrics(next)
+          setErrorMessage(null)
         }
       } catch (err) {
         if (!controller.signal.aborted) {

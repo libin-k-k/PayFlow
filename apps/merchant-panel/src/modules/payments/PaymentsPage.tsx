@@ -15,13 +15,12 @@ export function PaymentsPage() {
 
   useEffect(() => {
     let cancelled = false
-    setIsLoading(true)
-    setErrorMessage(null)
 
     fetchPayments(statusFilter)
       .then((res) => {
         if (!cancelled) {
           setItems(res.items)
+          setErrorMessage(null)
         }
       })
       .catch((err) => {
@@ -53,7 +52,11 @@ export function PaymentsPage() {
             key={status}
             type="button"
             className={`pf-filter-chip ${statusFilter === status ? 'pf-filter-chip--active' : ''}`}
-            onClick={() => setStatusFilter(status)}
+            onClick={() => {
+              setIsLoading(true)
+              setErrorMessage(null)
+              setStatusFilter(status)
+            }}
           >
             {status}
           </button>

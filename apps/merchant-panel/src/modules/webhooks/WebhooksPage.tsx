@@ -22,12 +22,11 @@ export function WebhooksPage() {
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setIsLoading(true)
-    setErrorMessage(null)
     try {
       const data = await fetchWebhookEndpoint()
       setEndpoint(data)
       setUrl(data?.url ?? '')
+      setErrorMessage(null)
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to load webhook endpoint.')
     } finally {

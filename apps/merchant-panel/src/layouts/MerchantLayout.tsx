@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { StatusBadge } from '../components/StatusBadge'
 import { useApiHealth } from '../hooks/useApiHealth'
-import { useAuth } from '../hooks/useAuth'
+import { useAuth } from '../hooks/auth-context'
 import type { NavItem } from '../types'
 
 const NAV_ITEMS: NavItem[] = [

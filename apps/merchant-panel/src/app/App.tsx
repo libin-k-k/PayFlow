@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { AuthProvider, useAuth } from '../hooks/useAuth'
+import { useAuth } from '../hooks/auth-context'
+import { AuthProvider } from '../hooks/useAuth'
 import { MerchantLayout } from '../layouts/MerchantLayout'
 import { LoginPage } from '../modules/auth/LoginPage'
 import { DashboardPage } from '../modules/dashboard/DashboardPage'

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   clearStoredToken,
@@ -9,26 +9,16 @@ import {
   setStoredToken,
 } from '../services/api'
 import type { AuthUser, MerchantProfile } from '../types'
-
-interface AuthContextValue {
-  user: AuthUser | null
-  merchant: MerchantProfile | null
-  isLoading: boolean
-  login: (email: string, password: string) => Promise<void>
-  logout: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
+import { AuthContext } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [merchant, setMerchant] = useState<MerchantProfile | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(() => Boolean(getStoredToken()))
 
   useEffect(() => {
     const token = getStoredToken()
     if (!token) {
-      setIsLoading(false)
       return
     }
 
@@ -82,12 +72,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext)
-  if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider')
-  }
-  return ctx
 }
