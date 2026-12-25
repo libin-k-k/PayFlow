@@ -35,14 +35,14 @@ export function App() {
           <Route element={<ProtectedRoute><AdminLayout /></ProtectedRoute>}>
             <Route index element={<DashboardPage />} />
             <Route path="merchants" element={guarded(<MerchantsPage />, 'platform.merchants.view')} />
-            <Route path="kyc" element={<KycPage />} />
+            <Route path="kyc" element={guarded(<KycPage />, 'platform.kyc.view')} />
             <Route path="transactions" element={guarded(<TransactionsPage />, 'platform.payments.view')} />
             <Route path="providers" element={guarded(<ProvidersPage />, 'platform.providers.view')} />
             <Route path="routing" element={guarded(<RoutingPage />, 'platform.providers.view')} />
             <Route path="risk" element={guarded(<RiskPage />, 'platform.risk.evaluate')} />
-            <Route path="settlements" element={<SettlementsPage />} />
-            <Route path="reconciliation" element={<ReconciliationPage />} />
-            <Route path="disputes" element={<DisputesPage />} />
+            <Route path="settlements" element={guarded(<SettlementsPage />, 'platform.settlements.view')} />
+            <Route path="reconciliation" element={guarded(<ReconciliationPage />, 'platform.reconciliation.view')} />
+            <Route path="disputes" element={guarded(<DisputesPage />, 'platform.disputes.view')} />
             <Route path="webhooks" element={guarded(<WebhooksPage />, 'platform.webhooks.view')} />
             <Route path="system-health" element={guarded(<SystemHealthPage />, 'platform.providers.view')} />
             <Route path="audit-logs" element={guarded(<AuditLogsPage />, 'platform.audit.view')} />
