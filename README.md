@@ -260,7 +260,7 @@ payflow/
 │   └── control-panel/                  # React control console (4-file CSS architecture)
 ├── packages/api-contracts/             # OpenAPI v1 specification
 ├── docs/                               # Architecture docs, schema, security, ADRs
-│   └── assets/                         # Logo and README banner
+│   └── assets/                         # PayFlow logo and README banner
 ├── infrastructure/
 │   ├── docker/                         # Service Dockerfiles & Nginx config
 │   ├── mysql/                          # MySQL configuration
