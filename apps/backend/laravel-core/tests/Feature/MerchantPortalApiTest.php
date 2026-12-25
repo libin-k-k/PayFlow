@@ -80,7 +80,10 @@ class MerchantPortalApiTest extends TestCase
 
         $this->withToken($token)
             ->getJson('/api/v1/auth/me')
-            ->assertUnauthorized();
+            ->assertUnauthorized()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('error.code', 'UNAUTHENTICATED')
+            ->assertJsonMissingPath('exception');
     }
 
     public function test_super_admin_seeder_and_gate_bypasses_all_permissions(): void
@@ -304,7 +307,10 @@ class MerchantPortalApiTest extends TestCase
                 'business_name' => 'Acme Commerce India Pvt Ltd',
                 'email' => 'not-an-email',
             ])
-            ->assertUnprocessable();
+            ->assertUnprocessable()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+            ->assertJsonMissingPath('exception');
     }
 
     public function test_viewer_can_view_but_cannot_update_merchant_profile(): void
@@ -335,6 +341,10 @@ class MerchantPortalApiTest extends TestCase
                 'business_name' => 'Should Fail',
                 'email' => 'fail@acme.test',
             ])
-            ->assertForbidden();
+            ->assertForbidden()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('error.code', 'FORBIDDEN')
+            ->assertJsonMissingPath('exception')
+            ->assertJsonMissingPath('trace');
     }
 }
