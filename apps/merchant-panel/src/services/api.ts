@@ -2,6 +2,7 @@ import type {
   ApiEnvelope,
   ApiKeyRecord,
   AuthUser,
+  CreatedApiKeyRecord,
   DashboardData,
   HealthStatus,
   LoginPayload,
@@ -116,8 +117,32 @@ export async function fetchApiKeys(): Promise<{ items: ApiKeyRecord[] }> {
   return requestJson<{ items: ApiKeyRecord[] }>('/merchant/api-keys')
 }
 
+export async function createApiKey(
+  name: string,
+  mode: 'test' | 'live',
+): Promise<CreatedApiKeyRecord> {
+  return requestJson<CreatedApiKeyRecord>('/merchant/api-keys', {
+    method: 'POST',
+    body: JSON.stringify({ name, mode }),
+  })
+}
+
 export async function revokeApiKey(id: string): Promise<ApiKeyRecord> {
   return requestJson<ApiKeyRecord>(`/merchant/api-keys/${encodeURIComponent(id)}/revoke`, {
     method: 'POST',
+  })
+}
+
+export async function fetchMerchantProfile(): Promise<MerchantProfile> {
+  return requestJson<MerchantProfile>('/merchant/profile')
+}
+
+export async function updateMerchantProfile(payload: {
+  business_name: string
+  email: string
+}): Promise<MerchantProfile> {
+  return requestJson<MerchantProfile>('/merchant/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
   })
 }

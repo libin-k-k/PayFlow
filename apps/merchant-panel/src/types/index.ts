@@ -25,10 +25,13 @@ export interface MerchantProfile {
   id: string
   code: string
   business_name: string
+  legal_name?: string
+  email?: string
   currency: string
   status: string
   kyc_status: string
   settlement_cycle: string
+  updated_at?: string | null
 }
 
 export interface AuthUser {
@@ -106,5 +109,15 @@ export interface ApiKeyRecord {
   status: string
   last_used_at: string | null
   revoked_at: string | null
+  created_at: string | null
+}
+
+export interface CreatedApiKeyRecord {
+  id: string
+  name: string
+  mode: string
+  key_prefix: string
+  secret_key: string
+  status: string
   created_at: string | null
 }
