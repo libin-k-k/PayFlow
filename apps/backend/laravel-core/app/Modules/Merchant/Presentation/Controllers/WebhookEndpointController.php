@@ -5,6 +5,7 @@ namespace App\Modules\Merchant\Presentation\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\MerchantWebhookEndpoint;
 use App\Modules\Merchant\Presentation\Requests\UpsertWebhookEndpointRequest;
+use App\Shared\Infrastructure\WebhookEndpointSync;
 use App\Shared\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,10 @@ use Illuminate\Support\Str;
 
 class WebhookEndpointController extends Controller
 {
+    public function __construct(
+        private readonly WebhookEndpointSync $sync,
+    ) {}
+
     public function show(Request $request): JsonResponse
     {
         $endpoint = $this->endpointFor($request);
@@ -42,6 +47,8 @@ class WebhookEndpointController extends Controller
             ])->save();
         }
 
+        $this->sync->push($endpoint);
+
         $data = $this->format($endpoint);
         if ($plainSecret !== null) {
             $data['secret'] = $plainSecret;
@@ -66,6 +73,8 @@ class WebhookEndpointController extends Controller
         $endpoint->forceFill([
             'secret_encrypted' => Crypt::encryptString($plainSecret),
         ])->save();
+
+        $this->sync->push($endpoint);
 
         $data = $this->format($endpoint);
         $data['secret'] = $plainSecret;

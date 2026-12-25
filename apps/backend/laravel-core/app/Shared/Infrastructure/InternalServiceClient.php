@@ -48,6 +48,17 @@ final class InternalServiceClient
         return $this->send('POST', $service, $path, $raw);
     }
 
+    /**
+     * @param  array<string, mixed>|null  $body
+     * @return array{status: int, body: array<string, mixed>}
+     */
+    public function put(string $service, string $path, ?array $body = null): array
+    {
+        $raw = $body === null ? '' : json_encode($body, JSON_THROW_ON_ERROR);
+
+        return $this->send('PUT', $service, $path, $raw);
+    }
+
     public function sign(
         string $secret,
         string $method,

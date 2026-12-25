@@ -5,10 +5,8 @@ namespace App\Shared\Infrastructure;
 use App\Models\MerchantWebhookEndpoint;
 use App\Models\OutboxEvent;
 use App\Shared\Exceptions\UpstreamServiceUnavailableException;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Relays committed outbox rows to the webhook engine.
@@ -20,6 +18,7 @@ final class OutboxDispatcher
 {
     public function __construct(
         private readonly InternalServiceClient $internal,
+        private readonly WebhookEndpointSync $endpoints,
     ) {}
 
     public function dispatchBatch(?int $limit = null): int
@@ -93,10 +92,8 @@ final class OutboxDispatcher
             return;
         }
 
-        try {
-            $secret = Crypt::decryptString($endpoint->secret_encrypted);
-        } catch (Throwable) {
-            $this->markFailure($event, 'webhook secret could not be decrypted', permanent: true);
+        if (! $this->endpoints->push($endpoint)) {
+            $this->markFailure($event, 'webhook endpoint could not be registered', permanent: false);
 
             return;
         }
@@ -105,9 +102,8 @@ final class OutboxDispatcher
             $response = $this->internal->post('webhook', '/v1/webhooks/dispatch', [
                 'event_id' => $event->event_id,
                 'merchant_id' => $event->merchant_id,
+                'endpoint_id' => $endpoint->id,
                 'event_type' => $event->event_type,
-                'target_url' => $endpoint->url,
-                'secret' => $secret,
                 'payload' => $event->payload,
             ]);
         } catch (UpstreamServiceUnavailableException) {

@@ -7,6 +7,7 @@ use App\Models\MerchantWebhookEndpoint;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -18,6 +19,14 @@ class MerchantWebhookEndpointTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+
+        config([
+            'payflow.internal.laravel_secret' => 'core_test_secret_0123456789abcdef0123',
+            'payflow.internal.services.webhook' => 'http://webhook.test',
+        ]);
+        Http::fake([
+            'webhook.test/*' => Http::response(['status' => 'ACTIVE'], 200),
+        ]);
     }
 
     public function test_merchant_can_register_endpoint_and_secret_is_shown_once(): void

@@ -41,13 +41,7 @@ class OutboxDispatchTest extends TestCase
     {
         $event = $this->recordEvent();
         $this->configureEndpoint($event->merchant_id);
-
-        Http::fake([
-            'webhook.test/*' => Http::response([
-                'event_id' => $event->event_id,
-                'status' => 'ACCEPTED',
-            ], 202),
-        ]);
+        $this->fakeWebhookEngine(202);
 
         $this->artisan('payflow:outbox-dispatch')->assertSuccessful();
 
@@ -56,14 +50,26 @@ class OutboxDispatchTest extends TestCase
             'status' => 'PUBLISHED',
         ]);
 
+        Http::assertSent(function (HttpRequest $request): bool {
+            $body = $request->data();
+
+            return $request->method() === 'PUT'
+                && $request->url() === 'http://webhook.test/v1/webhooks/endpoints/mwe_test_acme'
+                && ($body['url'] ?? null) === 'https://hooks.acme.test/payflow'
+                && ($body['secret'] ?? null) === self::WEBHOOK_SECRET;
+        });
+
         Http::assertSent(function (HttpRequest $request) use ($event): bool {
             $body = $request->data();
 
-            return $request->url() === 'http://webhook.test/v1/webhooks/dispatch'
+            return $request->method() === 'POST'
+                && $request->url() === 'http://webhook.test/v1/webhooks/dispatch'
                 && $request->hasHeader('X-PayFlow-Service-Signature')
                 && ($body['event_id'] ?? null) === $event->event_id
-                && ($body['target_url'] ?? null) === 'https://hooks.acme.test/payflow'
-                && ($body['secret'] ?? null) === self::WEBHOOK_SECRET;
+                && ($body['endpoint_id'] ?? null) === 'mwe_test_acme'
+                && ($body['merchant_id'] ?? null) === $event->merchant_id
+                && ! array_key_exists('target_url', $body)
+                && ! array_key_exists('secret', $body);
         });
     }
 
@@ -71,15 +77,12 @@ class OutboxDispatchTest extends TestCase
     {
         $event = $this->recordEvent();
         $this->configureEndpoint($event->merchant_id);
-
-        Http::fake([
-            'webhook.test/*' => Http::response(['status' => 'ACCEPTED'], 202),
-        ]);
+        $this->fakeWebhookEngine(202);
 
         app(OutboxDispatcher::class)->dispatchBatch();
         app(OutboxDispatcher::class)->dispatchBatch();
 
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         $this->assertSame('PUBLISHED', $event->fresh()->status);
     }
 
@@ -87,10 +90,7 @@ class OutboxDispatchTest extends TestCase
     {
         $event = $this->recordEvent();
         $this->configureEndpoint($event->merchant_id);
-
-        Http::fake([
-            'webhook.test/*' => Http::response(['code' => 'UNAVAILABLE'], 503),
-        ]);
+        $this->fakeWebhookEngine(503);
 
         app(OutboxDispatcher::class)->dispatchBatch();
 
@@ -98,7 +98,7 @@ class OutboxDispatchTest extends TestCase
         $this->assertSame('PENDING', $fresh->status);
         $this->assertSame(1, $fresh->attempts);
         $this->assertNotNull($fresh->available_at);
-        $this->assertSame('webhook engine returned status 503', $fresh->last_error);
+        $this->assertSame('webhook endpoint could not be registered', $fresh->last_error);
     }
 
     public function test_exhausted_retries_move_the_event_to_dead(): void
@@ -106,10 +106,7 @@ class OutboxDispatchTest extends TestCase
         $event = $this->recordEvent();
         $this->configureEndpoint($event->merchant_id);
         $event->forceFill(['attempts' => 1])->save();
-
-        Http::fake([
-            'webhook.test/*' => Http::response(['code' => 'UNAVAILABLE'], 503),
-        ]);
+        $this->fakeWebhookEngine(503);
 
         app(OutboxDispatcher::class)->dispatchBatch();
 
@@ -140,14 +137,24 @@ class OutboxDispatchTest extends TestCase
             'status' => 'PROCESSING',
             'claimed_at' => now()->subMinutes(10),
         ])->save();
-
-        Http::fake([
-            'webhook.test/*' => Http::response(['status' => 'ACCEPTED'], 202),
-        ]);
+        $this->fakeWebhookEngine(202);
 
         app(OutboxDispatcher::class)->dispatchBatch();
 
         $this->assertSame('PUBLISHED', $event->fresh()->status);
+    }
+
+    private function fakeWebhookEngine(int $dispatchStatus): void
+    {
+        Http::fake(function (HttpRequest $request) use ($dispatchStatus) {
+            if ($request->method() === 'PUT') {
+                $status = $dispatchStatus >= 400 ? $dispatchStatus : 200;
+
+                return Http::response(['status' => 'ACTIVE'], $status);
+            }
+
+            return Http::response(['status' => 'ACCEPTED'], $dispatchStatus);
+        });
     }
 
     private function recordEvent(): OutboxEvent
