@@ -148,6 +148,9 @@ cd apps/control-panel && npm install && npm run dev
 - `POST http://localhost:8000/api/v1/merchant/api-keys` - Create a merchant API key (returns secret once)
 - `POST http://localhost:8000/api/v1/merchant/api-keys/{id}/revoke` - Revoke a merchant API key
 - `GET http://localhost:8081/health` - Payment Orchestrator health check
+- `POST http://localhost:8081/v1/payments/process` - Route and execute payment with circuit breakers and timeout handling
+- `POST http://localhost:8081/v1/payments/inquire` - Provider status inquiry for timeout recovery
+- `GET http://localhost:8081/v1/providers/status` - Per-provider circuit breaker states (`CLOSED`, `OPEN`, `HALF_OPEN`)
 - `GET http://localhost:8082/health` - Webhook Engine health check
 - `GET http://localhost:8083/health` - Risk Engine health check
 - `POST http://localhost:8083/v1/evaluate` - Risk Engine evaluation stub
