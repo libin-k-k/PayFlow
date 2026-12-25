@@ -4,6 +4,7 @@ namespace App\Modules\Payments\Application\Handlers;
 
 use App\Models\Payment;
 use App\Models\PaymentStatusHistory;
+use App\Modules\Ledger\Application\Services\LedgerService;
 use App\Modules\Payments\Application\Commands\TransitionPaymentCommand;
 use App\Modules\Payments\Domain\Enums\PaymentStatus;
 use App\Modules\Payments\Domain\PaymentStateMachine;
@@ -16,6 +17,7 @@ final class TransitionPaymentHandler
     public function __construct(
         private readonly PaymentStateMachine $stateMachine,
         private readonly CreatePaymentHandler $formatter,
+        private readonly LedgerService $ledger,
     ) {}
 
     /**
@@ -61,6 +63,10 @@ final class TransitionPaymentHandler
                 'reason' => $command->reason,
                 'created_at' => now(),
             ]);
+
+            if ($command->toStatus === PaymentStatus::CAPTURED) {
+                $this->ledger->postPaymentCapture($payment);
+            }
 
             return $this->formatter->formatPayment($payment);
         });
