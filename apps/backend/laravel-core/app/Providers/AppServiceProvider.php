@@ -25,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->refuseWeakProductionCredentials();
+
         Passport::tokensExpireIn(now()->addDays(7));
         Passport::refreshTokensExpireIn(now()->addDays(30));
         Passport::personalAccessTokensExpireIn(now()->addDays(7));
@@ -43,5 +45,24 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(function ($user, string $ability): ?bool {
             return $user instanceof User && $user->hasRole('super_admin', 'api') ? true : null;
         });
+    }
+
+    private function refuseWeakProductionCredentials(): void
+    {
+        if (! $this->app->environment('production')) {
+            return;
+        }
+
+        // Image builds run package discovery without a database password.
+        // Runtime containers always inject DB_PASSWORD from Compose.
+        if ($this->app->runningInConsole() && ! filled(env('DB_PASSWORD'))) {
+            return;
+        }
+
+        $password = (string) config('database.connections.'.config('database.default').'.password');
+        $weak = ['', 'secret', 'rootsecret', 'password', 'root', 'payflow'];
+        if (strlen($password) < 12 || in_array(strtolower($password), $weak, true)) {
+            throw new \RuntimeException('Production database password is missing or too weak.');
+        }
     }
 }

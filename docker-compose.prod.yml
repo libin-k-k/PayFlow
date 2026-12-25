@@ -7,11 +7,27 @@ services:
   redis:
     ports: !reset []
 
+  laravel-core:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+
+  laravel-outbox:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+
   payment-orchestrator:
     ports: !reset []
+    environment:
+      APP_ENV: production
 
   webhook-engine:
     ports: !reset []
+    environment:
+      APP_ENV: production
 
   risk-engine:
     ports: !reset []
+    environment:
+      APP_ENV: production
