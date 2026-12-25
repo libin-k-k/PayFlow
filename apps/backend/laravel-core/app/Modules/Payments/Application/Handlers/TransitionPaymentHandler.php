@@ -8,6 +8,7 @@ use App\Modules\Ledger\Application\Services\LedgerService;
 use App\Modules\Payments\Application\Commands\TransitionPaymentCommand;
 use App\Modules\Payments\Domain\Enums\PaymentStatus;
 use App\Modules\Payments\Domain\PaymentStateMachine;
+use App\Shared\Infrastructure\OutboxService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -18,6 +19,7 @@ final class TransitionPaymentHandler
         private readonly PaymentStateMachine $stateMachine,
         private readonly CreatePaymentHandler $formatter,
         private readonly LedgerService $ledger,
+        private readonly OutboxService $outbox,
     ) {}
 
     /**
@@ -68,7 +70,17 @@ final class TransitionPaymentHandler
                 $this->ledger->postPaymentCapture($payment);
             }
 
-            return $this->formatter->formatPayment($payment);
+            $formatted = $this->formatter->formatPayment($payment);
+
+            $this->outbox->record(
+                merchantId: $command->merchantId,
+                eventType: 'payment.'.strtolower($command->toStatus->value),
+                aggregateType: 'payment',
+                aggregateId: $payment->id,
+                payload: $formatted,
+            );
+
+            return $formatted;
         });
     }
 }
