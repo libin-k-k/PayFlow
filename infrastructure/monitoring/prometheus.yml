@@ -5,15 +5,24 @@ global:
 scrape_configs:
   - job_name: 'payment-orchestrator'
     metrics_path: '/metrics'
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics_token
     static_configs:
       - targets: ['payment-orchestrator:8081']
 
   - job_name: 'webhook-engine'
     metrics_path: '/metrics'
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics_token
     static_configs:
       - targets: ['webhook-engine:8082']
 
   - job_name: 'risk-engine'
     metrics_path: '/metrics'
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics_token
     static_configs:
       - targets: ['risk-engine:8083']

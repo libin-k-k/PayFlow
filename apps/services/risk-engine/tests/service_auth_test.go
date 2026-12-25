@@ -27,6 +27,7 @@ func securedRiskHandler(t *testing.T) http.Handler {
 	return handler.NewHTTPHandler(security.HTTPConfig{
 		Verifier:       security.NewVerifier(secrets, security.DefaultMaxSkew),
 		AllowedOrigins: []string{testOrigin},
+		MetricsToken:   "metrics_test_token_0123456789abcdef",
 	})
 }
 
@@ -87,6 +88,12 @@ func TestHealthIsPublicAndCORSIsAllowlisted(t *testing.T) {
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != testOrigin {
 		t.Fatalf("expected allowlisted origin, got %q", got)
+	}
+
+	metricsDenied := httptest.NewRecorder()
+	h.ServeHTTP(metricsDenied, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if metricsDenied.Code != http.StatusUnauthorized {
+		t.Fatalf("expected /metrics without token to return 401, got %d", metricsDenied.Code)
 	}
 
 	rec = httptest.NewRecorder()

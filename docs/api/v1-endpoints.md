@@ -110,7 +110,7 @@ Go service calls go through Laravel, which signs them with `INTERNAL_LARAVEL_SER
 
 ## Go Processing Services
 
-Only `GET /health` and `GET /metrics` are public. Every other Go endpoint requires the signed service headers described in the README (section 8.2.1) and accepts only the `laravel-core` caller.
+Only `GET /health` is public. `GET /metrics` requires `Authorization: Bearer <METRICS_TOKEN>`. Every other Go endpoint requires the signed service headers described in the README (section 8.2.1) and accepts only the `laravel-core` caller.
 
 Webhook targets must be `https` URLs that resolve to public addresses. Loopback, private, link-local, reserved, and metadata destinations are refused, redirects are not followed, and an unsafe target returns `422` with `TARGET_URL_NOT_ALLOWED`.
 
@@ -119,7 +119,7 @@ Webhook targets must be `https` URLs that resolve to public addresses. Loopback,
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Service health check |
-| `GET` | `/metrics` | Prometheus metrics |
+| `GET` | `/metrics` | Prometheus metrics. Requires `Authorization: Bearer <METRICS_TOKEN>`. |
 | `POST` | `/v1/payments/process` | Route and execute payment with circuit breakers and timeout handling |
 | `POST` | `/v1/payments/inquire` | Provider status inquiry for timeout recovery |
 | `GET` | `/v1/providers/status` | Per-provider circuit breaker states (`CLOSED`, `OPEN`, `HALF_OPEN`) |
@@ -130,7 +130,7 @@ Webhook targets must be `https` URLs that resolve to public addresses. Loopback,
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Service health check |
-| `GET` | `/metrics` | Prometheus metrics |
+| `GET` | `/metrics` | Prometheus metrics. Requires `Authorization: Bearer <METRICS_TOKEN>`. |
 | `PUT` | `/v1/webhooks/endpoints/{endpoint_id}` | Register or update a merchant-owned webhook URL and signing secret. Called by Laravel only. |
 | `POST` | `/v1/webhooks/dispatch` | Accept a webhook for durable delivery using `endpoint_id` and `merchant_id`. Returns `202` with `ACCEPTED`. Duplicate `event_id` values are not delivered twice. Caller-supplied `target_url` or `secret` is rejected. |
 | `GET` | `/v1/webhooks/dlq` | List dead-lettered webhook events (secrets redacted) |
@@ -141,5 +141,5 @@ Webhook targets must be `https` URLs that resolve to public addresses. Loopback,
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Service health check |
-| `GET` | `/metrics` | Prometheus metrics |
+| `GET` | `/metrics` | Prometheus metrics. Requires `Authorization: Bearer <METRICS_TOKEN>`. |
 | `POST` | `/v1/evaluate` | Evaluate payment risk (`0-100`) and return `approve` / `manual_review` / `reject` with rule reasons. Client IP is taken from the signed body only. |

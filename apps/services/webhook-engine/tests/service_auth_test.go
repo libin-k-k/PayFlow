@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	testCoreSecret = "core_test_secret_0123456789abcdef0123"
-	testRiskSecret = "risk_test_secret_0123456789abcdef0123"
-	testOrigin     = "https://merchant.example.com"
+	testCoreSecret   = "core_test_secret_0123456789abcdef0123"
+	testRiskSecret   = "risk_test_secret_0123456789abcdef0123"
+	testOrigin       = "https://merchant.example.com"
+	testMetricsToken = "metrics_test_token_0123456789abcdef"
 )
 
 func newSecuredHandler(t *testing.T) http.Handler {
@@ -32,6 +33,7 @@ func newSecuredHandler(t *testing.T) http.Handler {
 	return handler.NewHTTPHandler(engine, security.HTTPConfig{
 		Verifier:       security.NewVerifier(secrets, security.DefaultMaxSkew),
 		AllowedOrigins: []string{testOrigin},
+		MetricsToken:   testMetricsToken,
 	})
 }
 
@@ -70,14 +72,26 @@ func TestSensitiveRoutesRequireAuthentication(t *testing.T) {
 	}
 }
 
-func TestHealthAndMetricsStayPublic(t *testing.T) {
+func TestHealthStaysPublicAndMetricsRequireToken(t *testing.T) {
 	h := newSecuredHandler(t)
-	for _, path := range []string{"/health", "/metrics"} {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s: expected 200, got %d", path, rec.Code)
-		}
+	health := httptest.NewRecorder()
+	h.ServeHTTP(health, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if health.Code != http.StatusOK {
+		t.Fatalf("/health: expected 200, got %d", health.Code)
+	}
+
+	denied := httptest.NewRecorder()
+	h.ServeHTTP(denied, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if denied.Code != http.StatusUnauthorized {
+		t.Fatalf("/metrics without token: expected 401, got %d", denied.Code)
+	}
+
+	allowed := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	req.Header.Set("Authorization", "Bearer "+testMetricsToken)
+	h.ServeHTTP(allowed, req)
+	if allowed.Code != http.StatusOK {
+		t.Fatalf("/metrics with token: expected 200, got %d", allowed.Code)
 	}
 }
 
@@ -258,8 +272,16 @@ func TestConfigFailsClosed(t *testing.T) {
 	wildcard := map[string]string{
 		"INTERNAL_SERVICE_CLIENTS": "laravel-core=" + testCoreSecret,
 		"CORS_ALLOWED_ORIGINS":     "*",
+		"METRICS_TOKEN":            testMetricsToken,
 	}
 	if _, err := security.LoadHTTPConfig(func(k string) string { return wildcard[k] }); err == nil {
 		t.Fatalf("expected wildcard CORS origin to be refused")
+	}
+
+	missingMetrics := map[string]string{
+		"INTERNAL_SERVICE_CLIENTS": "laravel-core=" + testCoreSecret,
+	}
+	if _, err := security.LoadHTTPConfig(func(k string) string { return missingMetrics[k] }); err == nil {
+		t.Fatalf("expected missing METRICS_TOKEN to be refused")
 	}
 }

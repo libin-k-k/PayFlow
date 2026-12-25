@@ -4,6 +4,7 @@
 .env.*.local
 .env.backup
 .env.production
+infrastructure/monitoring/metrics_token
 
 # Cursor AI files
 .cursor/

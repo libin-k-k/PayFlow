@@ -15,6 +15,7 @@ var serviceIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 type HTTPConfig struct {
 	Verifier       *Verifier
 	AllowedOrigins []string
+	MetricsToken   string
 }
 
 // LoadHTTPConfig reads INTERNAL_SERVICE_CLIENTS and CORS_ALLOWED_ORIGINS.
@@ -34,10 +35,37 @@ func LoadHTTPConfig(getenv func(string) string) (HTTPConfig, error) {
 		return HTTPConfig{}, err
 	}
 
+	metricsToken, err := ParseMetricsToken(getenv("METRICS_TOKEN"))
+	if err != nil {
+		return HTTPConfig{}, err
+	}
+
 	return HTTPConfig{
 		Verifier:       NewVerifier(secrets, DefaultMaxSkew),
 		AllowedOrigins: origins,
+		MetricsToken:   metricsToken,
 	}, nil
+}
+
+// ParseMetricsToken requires a scrape token so /metrics is not public.
+func ParseMetricsToken(raw string) (string, error) {
+	token := strings.TrimSpace(raw)
+	if len(token) < minSecretLength || strings.HasPrefix(strings.ToLower(token), "change-me") {
+		return "", errors.New("METRICS_TOKEN is missing or too weak")
+	}
+	return token, nil
+}
+
+// RequireMetrics rejects scrapes that do not present the configured bearer token.
+func RequireMetrics(token string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if token == "" || got != token {
+			writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "Metrics authentication failed.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // ParseServiceClients parses "service-id=secret,other-id=secret". Secrets must

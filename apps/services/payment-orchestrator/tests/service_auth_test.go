@@ -27,6 +27,7 @@ func securedTestConfig(t *testing.T) security.HTTPConfig {
 	return security.HTTPConfig{
 		Verifier:       security.NewVerifier(secrets, security.DefaultMaxSkew),
 		AllowedOrigins: []string{testOrigin},
+		MetricsToken:   "metrics_test_token_0123456789abcdef",
 	}
 }
 
@@ -86,6 +87,19 @@ func TestFailClosedWithoutVerifier(t *testing.T) {
 	}
 }
 
+func TestInvalidSignatureIsUnauthorized(t *testing.T) {
+	h := infrastructure.NewHTTPHandler(securedTestConfig(t))
+	req := signedRequest(t, http.MethodPost, "/v1/payments/process", []byte(`{"id":"pay_1","amount_minor":1000,"currency":"INR"}`))
+	sig := req.Header.Get(security.HeaderServiceSignature)
+	req.Header.Set(security.HeaderServiceSignature, "00"+sig[2:])
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for invalid signature, got %d", rec.Code)
+	}
+}
+
 func TestSignedRequestCannotBeReplayed(t *testing.T) {
 	h := infrastructure.NewHTTPHandler(securedTestConfig(t))
 	req := signedRequest(t, http.MethodGet, "/v1/providers/status", nil)
@@ -115,6 +129,12 @@ func TestHealthIsPublicAndCORSIsAllowlisted(t *testing.T) {
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != testOrigin {
 		t.Fatalf("expected allowlisted origin, got %q", got)
+	}
+
+	metricsDenied := httptest.NewRecorder()
+	h.ServeHTTP(metricsDenied, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if metricsDenied.Code != http.StatusUnauthorized {
+		t.Fatalf("expected /metrics without token to return 401, got %d", metricsDenied.Code)
 	}
 
 	denied := httptest.NewRecorder()

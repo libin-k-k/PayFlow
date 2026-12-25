@@ -146,7 +146,7 @@ func NewHTTPHandler(engine *delivery.Engine, cfg security.HTTPConfig) http.Handl
 		})
 	})))
 
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("GET /metrics", security.RequireMetrics(cfg.MetricsToken, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		_, _ = fmt.Fprintln(w, "# HELP payflow_webhook_engine_up Service health indicator.")
 		_, _ = fmt.Fprintln(w, "# TYPE payflow_webhook_engine_up gauge")
@@ -154,7 +154,7 @@ func NewHTTPHandler(engine *delivery.Engine, cfg security.HTTPConfig) http.Handl
 		_, _ = fmt.Fprintln(w, "# HELP payflow_webhook_dlq_size Current dead-letter queue size.")
 		_, _ = fmt.Fprintln(w, "# TYPE payflow_webhook_dlq_size gauge")
 		_, _ = fmt.Fprintf(w, "payflow_webhook_dlq_size %d\n", len(engine.ListDLQ()))
-	})
+	})))
 
 	mux.Handle("POST /v1/webhooks/dlq/{event_id}/replay", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		eventID := r.PathValue("event_id")

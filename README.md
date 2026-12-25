@@ -312,11 +312,12 @@ Key environment variables in `.env`:
 | CORS | `CORS_ALLOWED_ORIGINS` (exact origins, comma-separated, no wildcards; used by the Laravel API and the Go services) |
 | Webhook targets | `APP_ENV`, `WEBHOOK_ALLOW_HTTP_TARGETS`, `WEBHOOK_ALLOW_PRIVATE_TARGETS` (dev and test only) |
 | Webhook state | `WEBHOOK_STATE_KEY` (required, at least 32 bytes; encrypts Redis or file state), `WEBHOOK_STATE_KEY_PREVIOUS` (optional rotation), `REDIS_HOST` (required when `APP_ENV=production`; Compose shares webhook state in Redis), `WEBHOOK_STATE_PATH` (local file fallback when Redis is not configured) |
+| Metrics | `METRICS_TOKEN` (required; Prometheus sends `Authorization: Bearer`) |
 | Outbox dispatcher | `OUTBOX_BATCH_SIZE`, `OUTBOX_MAX_ATTEMPTS`, `OUTBOX_LEASE_SECONDS`, `OUTBOX_BASE_BACKOFF_SECONDS`, `OUTBOX_MAX_BACKOFF_SECONDS` |
 | Risk engine | `RISK_FINGERPRINT_SECRET` (required, at least 32 bytes), `RISK_FINGERPRINT_SECRET_PREVIOUS` (optional rotation), `REDIS_HOST` (required when `APP_ENV=production`; Compose shares velocity windows in Redis), `RISK_VELOCITY_LIMIT`, `RISK_VELOCITY_WINDOW`, `RISK_DUPLICATE_WINDOW`, `RISK_MAX_IP_ENTRIES`, `RISK_MAX_FINGERPRINT_ENTRIES` |
 | Frontend | `VITE_API_BASE_URL` |
 
-Generate the internal service secret, webhook state key, and Redis password with `openssl rand -hex 32`. Put them in `INTERNAL_LARAVEL_SERVICE_SECRET`, `WEBHOOK_STATE_KEY`, and `REDIS_PASSWORD`. Docker Compose hands the service secret to each Go service as `laravel-core=<secret>`, and refuses to start the stack while `APP_KEY`, those values, or the database passwords are missing from `.env`. `.env.example` is for local Compose only. Production must replace the sample database passwords and set `APP_ENV=production`.
+Generate the internal service secret, webhook state key, Redis password, and metrics token with `openssl rand -hex 32`. Put them in `INTERNAL_LARAVEL_SERVICE_SECRET`, `WEBHOOK_STATE_KEY`, `REDIS_PASSWORD`, and `METRICS_TOKEN`. Docker Compose hands the service secret to each Go service as `laravel-core=<secret>`, and refuses to start the stack while `APP_KEY`, those values, or the database passwords are missing from `.env`. `.env.example` is for local Compose only. Production must replace the sample database passwords and set `APP_ENV=production`.
 
 When running Laravel outside Docker, also configure `apps/backend/laravel-core/.env` with your local MySQL credentials.
 
@@ -331,7 +332,7 @@ The sensitive endpoints of the Go services accept only requests signed by `larav
 | `X-PayFlow-Service-Nonce` | Unique value per request, rejected if reused within the replay window |
 | `X-PayFlow-Service-Signature` | Hex HMAC-SHA256 over `METHOD`, request URI, service id, timestamp, nonce, and SHA-256 of the body, joined by newlines |
 
-Missing or invalid credentials return `401`. A valid caller outside the endpoint allowlist returns `403`. `/health` and `/metrics` stay public. Request bodies are capped at 1 MiB.
+Missing or invalid credentials return `401`. A valid caller outside the endpoint allowlist returns `403`. `/health` stays public. `/metrics` requires `Authorization: Bearer <METRICS_TOKEN>`. Request bodies are capped at 1 MiB.
 
 Browsers never receive these secrets. The Control Panel calls `/api/v1/admin/*` on Laravel, and Laravel signs the request to the Go service (`providers`, `providers/routing`, `webhooks/dlq`, `risk/evaluate`, and `system-health`). Laravel also exposes admin routes for KYC, settlements, reconciliation, and disputes.
 
@@ -394,12 +395,13 @@ Seeded demo accounts created by `php artisan migrate --seed`:
 
 ```bash
 export INTERNAL_SERVICE_CLIENTS="laravel-core=$INTERNAL_LARAVEL_SERVICE_SECRET"
+export METRICS_TOKEN
 cd apps/services/payment-orchestrator && go run ./cmd/server
 cd apps/services/webhook-engine && WEBHOOK_STATE_PATH=data/webhook-state.json WEBHOOK_STATE_KEY="$WEBHOOK_STATE_KEY" go run ./cmd/server
 cd apps/services/risk-engine && RISK_FINGERPRINT_SECRET="$RISK_FINGERPRINT_SECRET" go run ./cmd/server
 ```
 
-Compose requires `REDIS_PASSWORD` and starts Redis with `requirepass`.
+Each Go process refuses to start without a strong `METRICS_TOKEN`. Compose also requires `REDIS_PASSWORD` and starts Redis with `requirepass`.
 
 **3. React Applications:**
 
@@ -450,6 +452,9 @@ Security and tenancy checks covered by PHPUnit, live API smoke, and the notes in
 ### Monitoring Stack (Prometheus & Grafana)
 
 ```bash
+# Prometheus reads the scrape token from this gitignored file.
+# Use the same value as METRICS_TOKEN in .env.
+cp infrastructure/monitoring/metrics_token.example infrastructure/monitoring/metrics_token
 docker compose -f docker-compose.yml -f infrastructure/monitoring/docker-compose.monitoring.yml up -d
 ```
 

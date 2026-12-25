@@ -75,7 +75,7 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator, cfg security
 		})
 	})))
 
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("GET /metrics", security.RequireMetrics(cfg.MetricsToken, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		_, _ = fmt.Fprintln(w, "# HELP payflow_orchestrator_up Service health indicator.")
 		_, _ = fmt.Fprintln(w, "# TYPE payflow_orchestrator_up gauge")
@@ -89,7 +89,7 @@ func NewHTTPHandlerWithOrchestrator(orch *application.Orchestrator, cfg security
 			}
 			_, _ = fmt.Fprintf(w, "payflow_orchestrator_circuit_open{provider=%q} %d\n", provider, openVal)
 		}
-	})
+	})))
 
 	mux.Handle("POST /v1/payments/process", requireCore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req domain.PaymentRequest
