@@ -19,6 +19,10 @@
   }
 }
 
+.pf-page {
+  animation: pf-fade-up 280ms ease-out;
+}
+
 .pf-nav-link,
 .pf-btn {
   transition:

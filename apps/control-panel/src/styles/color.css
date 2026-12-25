@@ -54,6 +54,7 @@
   --color-danger-dot: #e06a5c;
   --color-danger-solid: #c24135;
   --color-danger-solid-hover: #a3342a;
+  --color-on-danger: #ffffff;
 
   --color-info-bg: rgba(122, 162, 255, 0.16);
   --color-info-text: #b7ccff;

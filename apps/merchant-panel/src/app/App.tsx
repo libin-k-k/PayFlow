@@ -11,6 +11,7 @@ import { RefundsPage } from '../modules/refunds/RefundsPage'
 import { ReportsPage } from '../modules/reports/ReportsPage'
 import { SettingsPage } from '../modules/settings/SettingsPage'
 import { SettlementsPage } from '../modules/settlements/SettlementsPage'
+import { WebhooksPage } from '../modules/webhooks/WebhooksPage'
 
 function ProtectedRoutes() {
   const { user, isLoading } = useAuth()
@@ -46,6 +47,7 @@ export function App() {
             <Route path="settlements" element={<SettlementsPage />} />
             <Route path="disputes" element={<DisputesPage />} />
             <Route path="developers" element={<DevelopersPage />} />
+            <Route path="webhooks" element={<WebhooksPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

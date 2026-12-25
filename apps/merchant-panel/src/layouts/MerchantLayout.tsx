@@ -12,6 +12,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Settlements', path: '/settlements' },
   { label: 'Disputes', path: '/disputes' },
   { label: 'Developers', path: '/developers' },
+  { label: 'Webhooks', path: '/webhooks' },
   { label: 'Reports', path: '/reports' },
   { label: 'Settings', path: '/settings' },
 ]

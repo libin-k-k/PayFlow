@@ -178,3 +178,12 @@ export interface ReconciliationRunRecord {
   status: string
   executed_at: string | null
 }
+
+export interface WebhookEndpointRecord {
+  id: string
+  url: string
+  status: string
+  secret_configured: boolean
+  updated_at: string | null
+  secret?: string
+}

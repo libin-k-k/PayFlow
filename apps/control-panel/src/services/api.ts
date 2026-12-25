@@ -1,57 +1,275 @@
 import type {
+  AdminUser,
+  AuditLogRecord,
   DeadLetterItem,
+  LoginPayload,
+  MerchantRecord,
+  Paginated,
+  PaymentRecord,
   ProviderStatusResponse,
+  ReplayResult,
   RiskEvaluation,
   ServiceHealth,
+  SystemHealthResponse,
 } from '../types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
-const ORCHESTRATOR_URL = import.meta.env.VITE_ORCHESTRATOR_URL ?? 'http://localhost:8081'
-const WEBHOOK_URL = import.meta.env.VITE_WEBHOOK_URL ?? 'http://localhost:8082'
-const RISK_URL = import.meta.env.VITE_RISK_URL ?? 'http://localhost:8083'
+const TOKEN_STORAGE_KEY = 'payflow_admin_token'
+const UNAUTHORIZED_EVENT = 'payflow:admin-unauthorized'
+const REQUEST_TIMEOUT_MS = 15_000
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init)
-  if (!response.ok) {
-    throw new Error(`Request failed with status ${response.status}`)
+export function getStoredToken(): string | null {
+  return window.localStorage.getItem(TOKEN_STORAGE_KEY)
+}
+
+export function setStoredToken(token: string): void {
+  window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
+}
+
+export function clearStoredToken(): void {
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY)
+}
+
+/**
+ * Subscribes to the event raised when an authenticated request is rejected
+ * with 401. Returns an unsubscribe function.
+ */
+export function onUnauthorized(handler: () => void): () => void {
+  window.addEventListener(UNAUTHORIZED_EVENT, handler)
+  return () => window.removeEventListener(UNAUTHORIZED_EVENT, handler)
+}
+
+export class ApiError extends Error {
+  status: number
+  code: string
+
+  constructor(message: string, status: number, code = 'API_ERROR') {
+    super(message)
+    this.status = status
+    this.code = code
   }
-  return response.json() as Promise<T>
+}
+
+interface Envelope<T> {
+  success: boolean
+  data?: T
+  error?: { code: string; message: string }
+}
+
+function withTimeout(init: RequestInit): { init: RequestInit; cancel: () => void } {
+  const controller = new AbortController()
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const callerSignal = init.signal
+
+  const onCallerAbort = () => controller.abort()
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort()
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort)
+    }
+  }
+
+  return {
+    init: { ...init, signal: controller.signal },
+    cancel: () => {
+      window.clearTimeout(timeoutId)
+      callerSignal?.removeEventListener('abort', onCallerAbort)
+    },
+  }
+}
+
+async function requestJson<T>(path: string, init: RequestInit = {}, withAuth = true): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+
+  if (init.body !== undefined) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  if (withAuth) {
+    const token = getStoredToken()
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+  }
+
+  const timed = withTimeout(init)
+
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, { ...timed.init, headers })
+    const payload = (await response.json().catch(() => null)) as Envelope<T> | null
+
+    if (!response.ok || !payload?.success || payload.data === undefined) {
+      if (response.status === 401 && withAuth) {
+        clearStoredToken()
+        window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+      }
+
+      throw new ApiError(
+        payload?.error?.message ?? `Request failed with status ${response.status}`,
+        response.status,
+        payload?.error?.code ?? 'REQUEST_FAILED',
+      )
+    }
+
+    return payload.data
+  } catch (err) {
+    if (err instanceof ApiError) {
+      throw err
+    }
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError('The request timed out or was cancelled.', 0, 'REQUEST_ABORTED')
+    }
+    throw err
+  } finally {
+    timed.cancel()
+  }
+}
+
+function postJson<T>(path: string, body?: unknown): Promise<T> {
+  return requestJson<T>(path, {
+    method: 'POST',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
+function queryString(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') {
+      search.set(key, String(value))
+    }
+  }
+  const encoded = search.toString()
+  return encoded === '' ? '' : `?${encoded}`
+}
+
+export function login(email: string, password: string): Promise<LoginPayload> {
+  return requestJson<LoginPayload>(
+    '/auth/login',
+    { method: 'POST', body: JSON.stringify({ email, password }) },
+    false,
+  )
+}
+
+export async function fetchCurrentUser(): Promise<AdminUser> {
+  const data = await requestJson<{ user: AdminUser }>('/auth/me')
+  return data.user
+}
+
+export async function logoutRequest(): Promise<void> {
+  await postJson<{ logged_out: boolean }>('/auth/logout')
 }
 
 export async function fetchCoreHealth(): Promise<ServiceHealth> {
-  return fetchJson<ServiceHealth>(`${API_BASE_URL}/health`)
+  const timed = withTimeout({})
+  try {
+    const response = await fetch(`${API_BASE_URL}/health`, {
+      ...timed.init,
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) {
+      throw new ApiError(`Health check failed with status ${response.status}`, response.status, 'HEALTH_FAILED')
+    }
+    return response.json() as Promise<ServiceHealth>
+  } catch (err) {
+    if (err instanceof ApiError) {
+      throw err
+    }
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError('The request timed out or was cancelled.', 0, 'REQUEST_ABORTED')
+    }
+    throw err
+  } finally {
+    timed.cancel()
+  }
 }
 
-export async function fetchOrchestratorHealth(): Promise<ServiceHealth> {
-  return fetchJson<ServiceHealth>(`${ORCHESTRATOR_URL}/health`)
+export function fetchSystemHealth(): Promise<SystemHealthResponse> {
+  return requestJson<SystemHealthResponse>('/admin/system-health')
 }
 
-export async function fetchWebhookHealth(): Promise<ServiceHealth> {
-  return fetchJson<ServiceHealth>(`${WEBHOOK_URL}/health`)
-}
-
-export async function fetchRiskHealth(): Promise<ServiceHealth> {
-  return fetchJson<ServiceHealth>(`${RISK_URL}/health`)
-}
-
-export async function fetchProviderStatus(): Promise<ProviderStatusResponse> {
-  return fetchJson<ProviderStatusResponse>(`${ORCHESTRATOR_URL}/v1/providers/status`)
+export function fetchProviderStatus(): Promise<ProviderStatusResponse> {
+  return requestJson<ProviderStatusResponse>('/admin/providers/status')
 }
 
 export async function fetchWebhookDlq(): Promise<{ items: DeadLetterItem[] }> {
-  return fetchJson<{ items: DeadLetterItem[] }>(`${WEBHOOK_URL}/v1/webhooks/dlq`)
+  return requestJson<{ items: DeadLetterItem[] }>('/admin/webhooks/dlq')
 }
 
-export async function evaluateRisk(payload: {
+export function replayWebhookEvent(eventId: string): Promise<ReplayResult> {
+  return postJson<ReplayResult>(`/admin/webhooks/dlq/${encodeURIComponent(eventId)}/replay`)
+}
+
+export function evaluateRisk(payload: {
   merchant_id: string
   amount_minor: number
   currency: string
   ip_address: string
   customer_email?: string
 }): Promise<RiskEvaluation> {
-  return fetchJson<RiskEvaluation>(`${RISK_URL}/v1/evaluate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+  return postJson<RiskEvaluation>('/admin/risk/evaluate', payload)
+}
+
+export function fetchMerchants(params: {
+  status?: string
+  page?: number
+  per_page?: number
+  signal?: AbortSignal
+} = {}): Promise<Paginated<MerchantRecord>> {
+  return requestJson<Paginated<MerchantRecord>>(
+    `/admin/merchants${queryString({
+      status: params.status,
+      page: params.page,
+      per_page: params.per_page,
+    })}`,
+    { signal: params.signal },
+  )
+}
+
+export function updateMerchantStatus(
+  merchantId: string,
+  payload: { status: 'ACTIVE' | 'SUSPENDED'; reason: string },
+): Promise<MerchantRecord> {
+  return requestJson<MerchantRecord>(`/admin/merchants/${encodeURIComponent(merchantId)}/status`, {
+    method: 'PATCH',
     body: JSON.stringify(payload),
   })
+}
+
+export function fetchPayments(params: {
+  status?: string
+  merchant_id?: string
+  page?: number
+  per_page?: number
+  signal?: AbortSignal
+} = {}): Promise<Paginated<PaymentRecord>> {
+  return requestJson<Paginated<PaymentRecord>>(
+    `/admin/payments${queryString({
+      status: params.status,
+      merchant_id: params.merchant_id,
+      page: params.page,
+      per_page: params.per_page,
+    })}`,
+    { signal: params.signal },
+  )
+}
+
+export function fetchAuditLogs(params: {
+  action?: string
+  merchant_id?: string
+  page?: number
+  per_page?: number
+  signal?: AbortSignal
+} = {}): Promise<Paginated<AuditLogRecord>> {
+  return requestJson<Paginated<AuditLogRecord>>(
+    `/admin/audit-logs${queryString({
+      action: params.action,
+      merchant_id: params.merchant_id,
+      page: params.page,
+      per_page: params.per_page,
+    })}`,
+    { signal: params.signal },
+  )
 }

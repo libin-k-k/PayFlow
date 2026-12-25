@@ -14,10 +14,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.pf-page {
-  animation: pf-fade-up 280ms ease-out;
-}
-
 .pf-shell {
   display: flex;
   min-height: 100vh;
@@ -413,4 +409,185 @@ body {
 .pf-alert--error {
   background-color: var(--color-danger-bg);
   color: var(--color-danger-text);
+}
+
+/* Sign-in, session, and form states */
+
+.pf-session-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.pf-auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: var(--color-bg-auth);
+}
+
+.pf-auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-surface);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pf-auth-title {
+  margin: 8px 0 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+}
+
+.pf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.pf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.pf-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+
+.pf-input:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus);
+}
+
+.pf-btn--ghost {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  border-color: var(--color-border-strong);
+}
+
+.pf-btn--ghost:hover:not(:disabled) {
+  background-color: var(--color-sidebar-hover);
+}
+
+.pf-btn--danger {
+  background-color: var(--color-danger-solid);
+  color: var(--color-on-danger);
+}
+
+.pf-btn--danger:hover:not(:disabled) {
+  background-color: var(--color-danger-solid-hover);
+}
+
+.pf-btn--sm {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}
+
+.pf-btn--block {
+  width: 100%;
+}
+
+.pf-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pf-row-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pf-alert--success {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.pf-user-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 12px 0;
+}
+
+.pf-user-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-sidebar-text);
+}
+
+.pf-user-role {
+  font-size: 0.75rem;
+  color: var(--color-sidebar-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pf-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.pf-filter-chip {
+  padding: 7px 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.pf-filter-chip--active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.pf-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.pf-status-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
 }

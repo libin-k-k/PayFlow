@@ -30,6 +30,7 @@ function resolveTone(status: string): 'success' | 'warning' | 'danger' | 'info' 
     case 'OFFLINE':
     case 'OPEN':
     case 'REJECT':
+    case 'SUSPENDED':
       return 'danger'
     default:
       return 'neutral'

@@ -14,10 +14,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.pf-page {
-  animation: pf-fade-up 280ms ease-out;
-}
-
 /* App Shell */
 .pf-shell {
   display: flex;
@@ -490,6 +486,23 @@ body {
 
 .pf-btn--block {
   width: 100%;
+}
+
+.pf-btn--ghost {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  border-color: var(--color-border-strong);
+}
+
+.pf-btn--ghost:hover:not(:disabled) {
+  background-color: var(--color-bg-subtle);
+}
+
+.pf-row-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
 }
 
 .pf-filter-bar {

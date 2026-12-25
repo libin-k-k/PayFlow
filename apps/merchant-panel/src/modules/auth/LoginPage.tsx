@@ -7,8 +7,8 @@ export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
 
-  const [email, setEmail] = useState('merchant@acme.test')
-  const [password, setPassword] = useState('PayFlow@2026')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -32,12 +32,6 @@ export function LoginPage() {
     }
   }
 
-  function fillDemoAccount(demoEmail: string) {
-    setEmail(demoEmail)
-    setPassword('PayFlow@2026')
-    setErrorMessage(null)
-  }
-
   return (
     <div className="pf-auth-page">
       <section className="pf-auth-hero">
@@ -59,7 +53,7 @@ export function LoginPage() {
         <div className="pf-auth-card">
           <h2 className="pf-auth-heading">Sign in to your merchant workspace</h2>
           <p className="pf-muted">
-            Use a seeded demo merchant account to review live payments, orders, settlements, and API
+            Sign in with your merchant account to review payments, orders, settlements, and API
             keys.
           </p>
 
@@ -110,28 +104,6 @@ export function LoginPage() {
               {isSubmitting ? 'Signing in...' : 'Sign in'}
             </button>
           </form>
-
-          <div className="pf-auth-demo">
-            <p className="pf-muted">Quick-fill seeded demo accounts:</p>
-            <div className="pf-auth-demo-actions">
-              <button
-                type="button"
-                className="pf-btn pf-btn--secondary pf-btn--sm"
-                onClick={() => fillDemoAccount('merchant@acme.test')}
-                disabled={isSubmitting}
-              >
-                Acme Commerce
-              </button>
-              <button
-                type="button"
-                className="pf-btn pf-btn--secondary pf-btn--sm"
-                onClick={() => fillDemoAccount('merchant@nova.test')}
-                disabled={isSubmitting}
-              >
-                Nova Digital
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>

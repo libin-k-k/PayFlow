@@ -1,28 +1,31 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { StatusBadge } from '../components/StatusBadge'
+import { useAuth } from '../hooks/useAuth'
 import { useCoreHealth } from '../hooks/useCoreHealth'
 import type { NavItem } from '../types'
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', path: '/' },
-  { label: 'Merchants', path: '/merchants' },
+  { label: 'Merchants', path: '/merchants', permission: 'platform.merchants.view' },
   { label: 'KYC', path: '/kyc' },
-  { label: 'Transactions', path: '/transactions' },
-  { label: 'Providers', path: '/providers' },
-  { label: 'Routing', path: '/routing' },
-  { label: 'Risk', path: '/risk' },
+  { label: 'Transactions', path: '/transactions', permission: 'platform.payments.view' },
+  { label: 'Providers', path: '/providers', permission: 'platform.providers.view' },
+  { label: 'Routing', path: '/routing', permission: 'platform.providers.view' },
+  { label: 'Risk', path: '/risk', permission: 'platform.risk.evaluate' },
   { label: 'Settlements', path: '/settlements' },
   { label: 'Reconciliation', path: '/reconciliation' },
   { label: 'Disputes', path: '/disputes' },
-  { label: 'Webhooks', path: '/webhooks' },
-  { label: 'System Health', path: '/system-health' },
-  { label: 'Audit Logs', path: '/audit-logs' },
+  { label: 'Webhooks', path: '/webhooks', permission: 'platform.webhooks.view' },
+  { label: 'System Health', path: '/system-health', permission: 'platform.providers.view' },
+  { label: 'Audit Logs', path: '/audit-logs', permission: 'platform.audit.view' },
 ]
 
 export function AdminLayout() {
   const coreStatus = useCoreHealth()
+  const { user, hasPermission, logout } = useAuth()
   const healthLabel =
     coreStatus === 'online' ? 'ONLINE' : coreStatus === 'offline' ? 'OFFLINE' : 'CHECKING'
+  const visibleItems = NAV_ITEMS.filter((item) => !item.permission || hasPermission(item.permission))
 
   return (
     <div className="pf-shell">
@@ -35,7 +38,7 @@ export function AdminLayout() {
           <span className="pf-brand-tag">Control</span>
         </div>
         <nav className="pf-nav" aria-label="Control panel navigation">
-          {NAV_ITEMS.map((item) => (
+          {visibleItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -53,6 +56,15 @@ export function AdminLayout() {
             <span>Core API</span>
             <StatusBadge status={healthLabel} />
           </div>
+          {user && (
+            <div className="pf-user-chip">
+              <span className="pf-user-name">{user.name}</span>
+              <span className="pf-user-role">{user.role}</span>
+            </div>
+          )}
+          <button type="button" className="pf-btn pf-btn--ghost pf-btn--block" onClick={() => void logout()}>
+            Sign out
+          </button>
         </div>
       </aside>
       <main className="pf-main">

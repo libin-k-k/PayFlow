@@ -1,55 +1,32 @@
 import { useEffect, useState } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { StatusBadge } from '../../components/StatusBadge'
-import {
-  fetchCoreHealth,
-  fetchOrchestratorHealth,
-  fetchRiskHealth,
-  fetchWebhookHealth,
-} from '../../services/api'
-import type { ServiceHealth } from '../../types'
-
-interface HealthRow {
-  name: string
-  url: string
-  health: ServiceHealth | null
-  error: string | null
-}
+import { fetchSystemHealth } from '../../services/api'
+import type { SystemHealthEntry } from '../../types'
 
 export function SystemHealthPage() {
-  const [rows, setRows] = useState<HealthRow[]>([])
+  const [rows, setRows] = useState<SystemHealthEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-
-    const checks: Array<{ name: string; url: string; load: () => Promise<ServiceHealth> }> = [
-      { name: 'Laravel Core', url: 'http://localhost:8000/api/v1/health', load: fetchCoreHealth },
-      { name: 'Payment Orchestrator', url: 'http://localhost:8081/health', load: fetchOrchestratorHealth },
-      { name: 'Webhook Engine', url: 'http://localhost:8082/health', load: fetchWebhookHealth },
-      { name: 'Risk Engine', url: 'http://localhost:8083/health', load: fetchRiskHealth },
-    ]
-
-    Promise.all(
-      checks.map(async (check) => {
-        try {
-          const health = await check.load()
-          return { name: check.name, url: check.url, health, error: null }
-        } catch (err) {
-          return {
-            name: check.name,
-            url: check.url,
-            health: null,
-            error: err instanceof Error ? err.message : 'Health check failed',
-          }
+    fetchSystemHealth()
+      .then((result) => {
+        if (!cancelled) {
+          setRows(result.services)
         }
-      }),
-    ).then((result) => {
-      if (!cancelled) {
-        setRows(result)
-        setIsLoading(false)
-      }
-    })
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to load service health.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      })
 
     return () => {
       cancelled = true
@@ -60,8 +37,13 @@ export function SystemHealthPage() {
     <div className="pf-page">
       <PageHeader
         title="System Health"
-        description="Live status of Laravel Core, Payment Orchestrator, Webhook Engine, and Risk Engine."
+        description="Status of Laravel Core and the Go processing services, checked through the admin proxy."
       />
+      {errorMessage && (
+        <div className="pf-alert pf-alert--error" role="alert">
+          {errorMessage}
+        </div>
+      )}
       <div className="pf-card">
         {isLoading ? (
           <p className="pf-muted">Checking service health...</p>
@@ -71,20 +53,18 @@ export function SystemHealthPage() {
               <thead>
                 <tr>
                   <th>Service</th>
-                  <th>Endpoint</th>
                   <th>Status</th>
-                  <th>Timestamp</th>
+                  <th>Checked At</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.name}>
-                    <td>{row.name}</td>
-                    <td className="pf-mono">{row.url}</td>
+                  <tr key={row.service}>
+                    <td className="pf-mono">{row.service}</td>
                     <td>
-                      <StatusBadge status={row.health?.status === 'ok' ? 'ONLINE' : 'OFFLINE'} />
+                      <StatusBadge status={row.status} />
                     </td>
-                    <td>{row.health?.timestamp ?? row.error ?? '-'}</td>
+                    <td>{row.checked_at}</td>
                   </tr>
                 ))}
               </tbody>
