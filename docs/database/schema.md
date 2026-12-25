@@ -30,6 +30,18 @@ MySQL 8.4 is the single financial source of truth for PayFlow. All monetary colu
 ### `settlements`
 - Stores settlement batch records per `merchant_id` with `batch_reference`, `gross_amount_minor`, `fee_amount_minor`, `net_amount_minor`, `currency`, `status`, `payout_reference`, `settled_at`.
 
+### `idempotency_keys`
+- Primary key: `id` (`VARCHAR(36)`)
+- Foreign key: `merchant_id` -> `merchants.id` (cascade delete)
+- Unique: `(merchant_id, idempotency_key)`
+- Fields: `request_hash` (`CHAR(64)`), `resource_type`, `resource_id`, `response_status`, `response_body` (`JSON`), `expires_at`
+
+### `payment_status_histories`
+- Primary key: `id` (`VARCHAR(36)`)
+- Foreign keys: `payment_id` -> `payments.id`, `merchant_id` -> `merchants.id`
+- Fields: `from_status`, `to_status`, `reason`, `created_at`
+- Indexes: `(payment_id, created_at)`, `(merchant_id, created_at)`
+
 ## Auth and RBAC Tables
 
 - **Laravel Passport**: `oauth_clients`, `oauth_access_tokens`, `oauth_refresh_tokens`, `oauth_auth_codes`, `oauth_device_codes`

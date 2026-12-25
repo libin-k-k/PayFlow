@@ -2,6 +2,8 @@
 
 use App\Modules\Authentication\Presentation\Controllers\AuthController;
 use App\Modules\Merchant\Presentation\Controllers\MerchantPortalController;
+use App\Modules\Orders\Presentation\Controllers\OrderController;
+use App\Modules\Payments\Presentation\Controllers\PaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -28,7 +30,17 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:merchant.profile.update,api');
             Route::get('/payments', [MerchantPortalController::class, 'payments'])
                 ->middleware('permission:payments.view,api');
+            Route::post('/payments', [PaymentController::class, 'store'])
+                ->middleware('permission:payments.create,api');
+            Route::get('/payments/{id}', [PaymentController::class, 'show'])
+                ->middleware('permission:payments.view,api');
+            Route::post('/payments/{id}/transition', [PaymentController::class, 'transition'])
+                ->middleware('permission:payments.manage,api');
             Route::get('/orders', [MerchantPortalController::class, 'orders'])
+                ->middleware('permission:orders.view,api');
+            Route::post('/orders', [OrderController::class, 'store'])
+                ->middleware('permission:orders.create,api');
+            Route::get('/orders/{id}', [OrderController::class, 'show'])
                 ->middleware('permission:orders.view,api');
             Route::get('/settlements', [MerchantPortalController::class, 'settlements'])
                 ->middleware('permission:settlements.view,api');
