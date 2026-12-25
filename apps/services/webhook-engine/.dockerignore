@@ -1,0 +1,8 @@
+.git
+.gitignore
+coverage.out
+*.test
+data
+webhook-state.json
+Dockerfile
+.dockerignore

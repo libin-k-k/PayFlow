@@ -1,0 +1,17 @@
+# Production overlay: keep databases, Redis, and Go services off host ports.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+services:
+  mysql:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  payment-orchestrator:
+    ports: !reset []
+
+  webhook-engine:
+    ports: !reset []
+
+  risk-engine:
+    ports: !reset []

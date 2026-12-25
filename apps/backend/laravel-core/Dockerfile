@@ -18,7 +18,7 @@ RUN apk add --no-cache \
         pdo_mysql \
         zip
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
