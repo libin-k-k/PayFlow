@@ -3,6 +3,7 @@
 ## Authentication
 
 - API authentication uses **Laravel Passport** personal access tokens on the `api` guard (`Authorization: Bearer <token>`).
+- API `401`, `403`, and `422` responses use the standard PayFlow error envelope and do not include exception class names or stack traces.
 - `POST /api/v1/auth/logout` revokes the active Passport token so subsequent requests return `401 Unauthorized`.
 - Users without a linked merchant (except `super_admin`) receive `403 MERCHANT_NOT_ASSIGNED` on login.
 - Users linked to a non-active merchant (for example, `SUSPENDED`) receive `403 MERCHANT_SUSPENDED` on login.
@@ -38,3 +39,7 @@ Roles and permissions are managed by `spatie/laravel-permission` on the `api` gu
 ## Immutable Audit Trail
 
 - Sensitive merchant operations (such as opening or resolving disputes) write append-only records to `audit_logs` via `AuditLogger`, capturing `merchant_id`, `actor_id`, `action`, `resource_type`, `resource_id`, and structured metadata.
+
+## Security testing
+
+The checks run against auth, tenancy, ledger settlement, webhook secret redaction, and API error envelopes are recorded in [Security Testing Notes](security-testing.md).
