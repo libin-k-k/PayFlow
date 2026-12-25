@@ -156,6 +156,9 @@ cd apps/control-panel && npm install && npm run dev
 - `POST http://localhost:8081/v1/payments/inquire` - Provider status inquiry for timeout recovery
 - `GET http://localhost:8081/v1/providers/status` - Per-provider circuit breaker states (`CLOSED`, `OPEN`, `HALF_OPEN`)
 - `GET http://localhost:8082/health` - Webhook Engine health check
+- `POST http://localhost:8082/v1/webhooks/dispatch` - Dispatch HMAC-SHA256 signed webhook with backoff retries and DLQ
+- `GET http://localhost:8082/v1/webhooks/dlq` - List dead-lettered webhook events
+- `POST http://localhost:8082/v1/webhooks/dlq/{event_id}/replay` - Replay a dead-lettered webhook event
 - `GET http://localhost:8083/health` - Risk Engine health check
 - `POST http://localhost:8083/v1/evaluate` - Risk Engine evaluation stub
 

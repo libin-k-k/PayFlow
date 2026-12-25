@@ -7,6 +7,7 @@ use App\Models\Refund;
 use App\Modules\Ledger\Application\Services\LedgerService;
 use App\Modules\Payments\Domain\Enums\PaymentStatus;
 use App\Modules\Refunds\Application\Commands\CreateRefundCommand;
+use App\Shared\Infrastructure\OutboxService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -15,6 +16,7 @@ final class CreateRefundHandler
 {
     public function __construct(
         private readonly LedgerService $ledger,
+        private readonly OutboxService $outbox,
     ) {}
 
     /**
@@ -61,7 +63,17 @@ final class CreateRefundHandler
 
             $this->ledger->postRefund($refund);
 
-            return $this->formatRefund($refund);
+            $formatted = $this->formatRefund($refund);
+
+            $this->outbox->record(
+                merchantId: $command->merchantId,
+                eventType: 'refund.succeeded',
+                aggregateType: 'refund',
+                aggregateId: $refund->id,
+                payload: $formatted,
+            );
+
+            return $formatted;
         });
     }
 
