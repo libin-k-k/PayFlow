@@ -3,6 +3,7 @@
 ## Authentication
 
 - API authentication uses **Laravel Passport** personal access tokens on the `api` guard (`Authorization: Bearer <token>`).
+- Merchant Panel and Control Panel sessions use the httpOnly `payflow_access_token` cookie. Cookie requests must send `X-PayFlow-Panel: 1`. API clients can still send a Bearer token.
 - API `401`, `403`, and `422` responses use the standard PayFlow error envelope and do not include exception class names or stack traces.
 - `POST /api/v1/auth/logout` revokes the active Passport token so subsequent requests return `401 Unauthorized`.
 - Users without a linked merchant (except `super_admin`) receive `403 MERCHANT_NOT_ASSIGNED` on login.

@@ -40,9 +40,9 @@ Error:
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | `GET` | `/health` | Public | Laravel Core health check (`service`, `status`, `timestamp`) |
-| `POST` | `/auth/login` | Public | Authenticate user and issue Passport Bearer token |
-| `GET` | `/auth/me` | `auth:api` | Return current user, roles, and linked merchant |
-| `POST` | `/auth/logout` | `auth:api` | Revoke current Passport access token |
+| `POST` | `/auth/login` | Public | Authenticate user, issue a Passport Bearer token, and set the httpOnly `payflow_access_token` cookie |
+| `GET` | `/auth/me` | `auth:api` | Return current user, roles, and linked merchant. Panels send the cookie plus `X-PayFlow-Panel: 1`. |
+| `POST` | `/auth/logout` | `auth:api` | Revoke current Passport access token and clear the panel cookie |
 
 ### Merchant Portal Endpoints (`auth:api` + `merchant.context`)
 

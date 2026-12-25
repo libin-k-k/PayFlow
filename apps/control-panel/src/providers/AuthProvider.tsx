@@ -2,13 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   ApiError,
-  clearStoredToken,
   fetchCurrentUser,
-  getStoredToken,
   login as loginRequest,
   logoutRequest,
   onUnauthorized,
-  setStoredToken,
 } from '../services/api'
 import { AuthContext } from '../hooks/useAuth'
 import type { AuthContextValue, AuthStatus } from '../hooks/useAuth'
@@ -23,7 +20,7 @@ function hasPlatformAccess(user: AdminUser): boolean {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>(() => (getStoredToken() ? 'loading' : 'anonymous'))
+  const [status, setStatus] = useState<AuthStatus>('loading')
   const [user, setUser] = useState<AdminUser | null>(null)
 
   useEffect(() => {
@@ -39,13 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(currentUser)
           setStatus('authenticated')
         } else {
-          clearStoredToken()
           setStatus('anonymous')
         }
       })
       .catch(() => {
         if (!cancelled) {
-          clearStoredToken()
           setStatus('anonymous')
         }
       })
@@ -64,21 +59,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const payload = await loginRequest(email, password)
 
     if (!hasPlatformAccess(payload.user)) {
-      // Revoke the token right away so a merchant login does not leave a live session behind.
-      setStoredToken(payload.token)
+      // Revoke the session right away so a merchant login does not leave a live cookie behind.
       await logoutRequest().catch(() => undefined)
-      clearStoredToken()
       throw new ApiError('This account does not have control panel access.', 403, 'FORBIDDEN')
     }
 
-    setStoredToken(payload.token)
     setUser(payload.user)
     setStatus('authenticated')
   }, [])
 
   const logout = useCallback(async () => {
     await logoutRequest().catch(() => undefined)
-    clearStoredToken()
     setUser(null)
     setStatus('anonymous')
   }, [])

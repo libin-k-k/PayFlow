@@ -479,7 +479,7 @@ Every push and pull request runs `.github/workflows/ci.yml` across five jobs:
 - Webhook delivery state is stored in a local file (`WEBHOOK_STATE_PATH`) encrypted with `WEBHOOK_STATE_KEY`. Multi-instance webhook workers would need a shared store such as Redis.
 - Risk velocity and duplicate fingerprints stay in process memory, with TTL eviction and a max-entry cap. Restarting the risk engine clears those windows. Fingerprint keys are HMAC digests, not raw email addresses.
 - Merchants register one webhook URL through the Merchant Panel Webhooks page or `PUT /api/v1/merchant/webhook-endpoint`. The signing secret is shown once. Laravel then registers that endpoint with the webhook engine. If that sync fails, Laravel rolls the change back and returns `503`. Dispatch uses `endpoint_id` and `merchant_id`. The engine rejects caller-supplied `target_url` or `secret` values and still validates the registered destination before delivery.
-- The Control Panel and Merchant Panel keep the Bearer token in `localStorage`. An httpOnly cookie session is planned. Until then, XSS in either panel exposes the token.
+- The Control Panel and Merchant Panel authenticate with an httpOnly `payflow_access_token` cookie. API clients can still send a Bearer token. Cookie requests must include `X-PayFlow-Panel: 1`.
 - Control Panel KYC, settlements, reconciliation, disputes, and routing screens call the Laravel admin API.
 - Neither React panel has a component test runner yet. CI currently runs lint and production builds.
 - Designed for single-node Docker Compose parity out of the box; multi-region deployment and MySQL read-replica routing are out of scope for the local simulation stack.

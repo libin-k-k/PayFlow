@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AttachRequestId;
+use App\Http\Middleware\AuthenticatePanelCookie;
 use App\Http\Middleware\ResolveMerchantContext;
 use App\Shared\Exceptions\UpstreamRejectedException;
 use App\Shared\Exceptions\UpstreamServiceUnavailableException;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
             AttachRequestId::class,
+            AuthenticatePanelCookie::class,
         ]);
         $middleware->throttleApi();
 

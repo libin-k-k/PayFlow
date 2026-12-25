@@ -14,6 +14,7 @@ use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Token;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\HttpFoundation\Cookie;
 
 class AuthController extends Controller
 {
@@ -75,7 +76,7 @@ class AuthController extends Controller
             'token_type' => 'Bearer',
             'user' => $this->formatUser($user, $merchant),
             'merchant' => $merchant ? $this->formatMerchant($merchant) : null,
-        ], $request);
+        ], $request)->withCookie($this->panelCookie($tokenResult->accessToken));
     }
 
     public function me(Request $request): JsonResponse
@@ -100,7 +101,21 @@ class AuthController extends Controller
             $token->revoke();
         }
 
-        return ApiResponse::success(['logged_out' => true], $request);
+        return ApiResponse::success(['logged_out' => true], $request)
+            ->withCookie($this->panelCookie('', -1));
+    }
+
+    private function panelCookie(string $token, int $minutes = 60 * 24 * 7): Cookie
+    {
+        return cookie(
+            name: 'payflow_access_token',
+            value: $token,
+            minutes: $minutes,
+            path: '/',
+            secure: true,
+            httpOnly: true,
+            sameSite: 'none',
+        );
     }
 
     private function ensurePersonalAccessClientExists(): void

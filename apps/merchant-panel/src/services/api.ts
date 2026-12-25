@@ -19,20 +19,8 @@ import type {
 } from '../types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
-const TOKEN_STORAGE_KEY = 'payflow_merchant_token'
 const REQUEST_TIMEOUT_MS = 15_000
-
-export function getStoredToken(): string | null {
-  return window.localStorage.getItem(TOKEN_STORAGE_KEY)
-}
-
-export function setStoredToken(token: string): void {
-  window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
-}
-
-export function clearStoredToken(): void {
-  window.localStorage.removeItem(TOKEN_STORAGE_KEY)
-}
+const PANEL_HEADER = 'X-PayFlow-Panel'
 
 export class ApiError extends Error {
   status: number
@@ -68,19 +56,13 @@ function withTimeout(init: RequestInit): { init: RequestInit; cancel: () => void
   }
 }
 
-async function requestJson<T>(path: string, init: RequestInit = {}, withAuth = true): Promise<T> {
+async function requestJson<T>(path: string, init: RequestInit = {}, _withAuth = true): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
+  headers.set(PANEL_HEADER, '1')
 
   if (init.body !== undefined) {
     headers.set('Content-Type', 'application/json')
-  }
-
-  if (withAuth) {
-    const token = getStoredToken()
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`)
-    }
   }
 
   const timed = withTimeout(init)
@@ -89,6 +71,7 @@ async function requestJson<T>(path: string, init: RequestInit = {}, withAuth = t
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...timed.init,
       headers,
+      credentials: 'include',
     })
 
     const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null

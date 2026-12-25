@@ -82,6 +82,46 @@ class AuthenticationApiTest extends TestCase
         $this->getJson('/api/v1/merchant/profile')->assertUnauthorized();
     }
 
+    public function test_login_sets_httponly_panel_cookie_and_cookie_auth_works(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $login = $this->withHeader('X-PayFlow-Panel', '1')
+            ->postJson('/api/v1/auth/login', [
+                'email' => 'merchant@acme.test',
+                'password' => 'PayFlow@2026',
+            ])
+            ->assertOk();
+
+        $login->assertCookie('payflow_access_token');
+        $cookie = $login->getCookie('payflow_access_token', false);
+        $this->assertNotNull($cookie);
+        $this->assertTrue($cookie->isHttpOnly());
+
+        $this->withCredentials()
+            ->withHeader('X-PayFlow-Panel', '1')
+            ->withUnencryptedCookie('payflow_access_token', (string) $login->json('data.token'))
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.user.email', 'merchant@acme.test');
+    }
+
+    public function test_panel_cookie_without_panel_header_is_rejected(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $login = $this->postJson('/api/v1/auth/login', [
+            'email' => 'merchant@acme.test',
+            'password' => 'PayFlow@2026',
+        ])->assertOk();
+
+        $this->withCredentials()
+            ->withUnencryptedCookie('payflow_access_token', (string) $login->json('data.token'))
+            ->getJson('/api/v1/auth/me')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+    }
+
     public function test_login_is_rate_limited_after_repeated_failures(): void
     {
         $this->seed(DatabaseSeeder::class);

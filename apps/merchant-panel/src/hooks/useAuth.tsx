@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  clearStoredToken,
   fetchCurrentSession,
-  getStoredToken,
   loginMerchant,
   logoutMerchant,
-  setStoredToken,
 } from '../services/api'
 import type { AuthUser, MerchantProfile } from '../types'
 import { AuthContext } from './auth-context'
@@ -14,14 +11,9 @@ import { AuthContext } from './auth-context'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [merchant, setMerchant] = useState<MerchantProfile | null>(null)
-  const [isLoading, setIsLoading] = useState(() => Boolean(getStoredToken()))
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    const token = getStoredToken()
-    if (!token) {
-      return
-    }
-
     let cancelled = false
     fetchCurrentSession()
       .then((session) => {
@@ -32,7 +24,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         if (!cancelled) {
-          clearStoredToken()
           setUser(null)
           setMerchant(null)
         }
@@ -50,7 +41,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const payload = await loginMerchant(email, password)
-    setStoredToken(payload.token)
     setUser(payload.user)
     setMerchant(payload.merchant)
   }, [])
@@ -61,7 +51,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Clear local session even if server token already expired.
     } finally {
-      clearStoredToken()
       setUser(null)
       setMerchant(null)
     }
