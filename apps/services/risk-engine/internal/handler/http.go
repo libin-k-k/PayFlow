@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -27,6 +28,13 @@ func NewHTTPHandlerWithEvaluator(evaluator *scoring.Evaluator) http.Handler {
 			Status:    "ok",
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 		})
+	})
+
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		_, _ = fmt.Fprintln(w, "# HELP payflow_risk_engine_up Service health indicator.")
+		_, _ = fmt.Fprintln(w, "# TYPE payflow_risk_engine_up gauge")
+		_, _ = fmt.Fprintln(w, "payflow_risk_engine_up 1")
 	})
 
 	mux.HandleFunc("POST /v1/evaluate", func(w http.ResponseWriter, r *http.Request) {

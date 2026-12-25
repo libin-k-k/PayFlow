@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -62,6 +63,16 @@ func NewHTTPHandlerWithEngine(engine *delivery.Engine) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"items": engine.ListDLQ(),
 		})
+	})
+
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		_, _ = fmt.Fprintln(w, "# HELP payflow_webhook_engine_up Service health indicator.")
+		_, _ = fmt.Fprintln(w, "# TYPE payflow_webhook_engine_up gauge")
+		_, _ = fmt.Fprintln(w, "payflow_webhook_engine_up 1")
+		_, _ = fmt.Fprintln(w, "# HELP payflow_webhook_dlq_size Current dead-letter queue size.")
+		_, _ = fmt.Fprintln(w, "# TYPE payflow_webhook_dlq_size gauge")
+		_, _ = fmt.Fprintf(w, "payflow_webhook_dlq_size %d\n", len(engine.ListDLQ()))
 	})
 
 	mux.HandleFunc("POST /v1/webhooks/dlq/{event_id}/replay", func(w http.ResponseWriter, r *http.Request) {

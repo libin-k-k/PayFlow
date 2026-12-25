@@ -189,6 +189,21 @@ Build both React panels:
 make build-frontend
 ```
 
+### Monitoring and Load Testing
+
+Start Prometheus (`:9090`) and Grafana (`:3000`) alongside the core stack:
+
+```bash
+docker compose -f docker-compose.yml -f infrastructure/monitoring/docker-compose.monitoring.yml up -d
+```
+
+Run k6 smoke load test and failure injection checks:
+
+```bash
+k6 run tests/load/k6-payments-smoke.js
+bash tests/load/failure-injection.sh
+```
+
 ## Continuous Integration (GitHub Actions)
 
 Every push and pull request runs `.github/workflows/ci.yml` with five jobs:
