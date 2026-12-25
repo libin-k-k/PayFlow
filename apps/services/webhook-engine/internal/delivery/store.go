@@ -31,12 +31,14 @@ const (
 )
 
 var (
-	ErrStoreClosed       = errors.New("webhook store is closed")
-	ErrEndpointNotFound  = errors.New("webhook endpoint not found")
-	ErrEndpointForbidden = errors.New("webhook endpoint does not belong to merchant")
-	ErrArbitraryTarget   = errors.New("dispatch must not include target_url or secret")
-	ErrStateKeyRequired  = errors.New("WEBHOOK_STATE_KEY is required")
-	ErrStateKeyWeak      = errors.New("WEBHOOK_STATE_KEY is too weak")
+	ErrStoreClosed             = errors.New("webhook store is closed")
+	ErrEndpointNotFound        = errors.New("webhook endpoint not found")
+	ErrEndpointForbidden       = errors.New("webhook endpoint does not belong to merchant")
+	ErrArbitraryTarget         = errors.New("dispatch must not include target_url or secret")
+	ErrStateKeyRequired        = errors.New("WEBHOOK_STATE_KEY is required")
+	ErrStateKeyWeak            = errors.New("WEBHOOK_STATE_KEY is too weak")
+	ErrStateKeyPreviousInvalid = errors.New("WEBHOOK_STATE_KEY_PREVIOUS is invalid")
+	errStateDecryptFailed      = errors.New("webhook state file could not be decrypted")
 )
 
 // Record is the durable delivery state for one event_id.
@@ -293,19 +295,28 @@ type fileSnapshot struct {
 // OpenFileStore loads durable delivery state from path.
 // Tests may use this unencrypted opener. The running service encrypts the file.
 func OpenFileStore(path string) (Store, error) {
-	return openFileStore(path, nil)
+	return openFileStore(path, nil, nil)
 }
 
 // OpenEncryptedFileStore writes AES-GCM snapshots. The file contains webhook
 // signing secrets and is written with mode 0600.
 func OpenEncryptedFileStore(path string, key []byte) (Store, error) {
+	return openEncryptedFileStore(path, key, nil)
+}
+
+func openEncryptedFileStore(path string, key, previous []byte) (Store, error) {
 	if err := validateStateKey(string(key)); err != nil {
 		return nil, err
 	}
-	return openFileStore(path, key)
+	if len(previous) > 0 {
+		if err := validateStateKey(string(previous)); err != nil {
+			return nil, ErrStateKeyPreviousInvalid
+		}
+	}
+	return openFileStore(path, key, previous)
 }
 
-func openFileStore(path string, key []byte) (Store, error) {
+func openFileStore(path string, key, previous []byte) (Store, error) {
 	if path == "" {
 		return nil, errors.New("webhook state path is required")
 	}
@@ -322,7 +333,7 @@ func openFileStore(path string, key []byte) (Store, error) {
 		return nil, err
 	}
 	if len(raw) > 0 {
-		plain, err := decodeSnapshot(raw, key)
+		plain, err := decodeSnapshot(raw, key, previous)
 		if err != nil {
 			return nil, err
 		}
@@ -380,14 +391,33 @@ func writeSnapshot(path string, snap fileSnapshot, key []byte) error {
 	return os.Chmod(path, 0o600)
 }
 
-func decodeSnapshot(raw, key []byte) ([]byte, error) {
+func decodeSnapshot(raw []byte, keys ...[]byte) ([]byte, error) {
 	if len(raw) > 0 && raw[0] == '{' {
 		return raw, nil
 	}
-	if len(key) == 0 {
+	tried := 0
+	var last error
+	for _, key := range keys {
+		if len(key) == 0 {
+			continue
+		}
+		tried++
+		plain, err := openSnapshot(key, raw)
+		if err == nil {
+			return plain, nil
+		}
+		if !errors.Is(err, errStateDecryptFailed) {
+			return nil, err
+		}
+		last = err
+	}
+	if tried == 0 {
 		return nil, errors.New("encrypted webhook state requires WEBHOOK_STATE_KEY")
 	}
-	return openSnapshot(key, raw)
+	if last != nil {
+		return nil, last
+	}
+	return nil, errStateDecryptFailed
 }
 
 func sealSnapshot(key, plain []byte) ([]byte, error) {
@@ -422,7 +452,7 @@ func openSnapshot(key, raw []byte) ([]byte, error) {
 	nonce, sealed := rest[:gcm.NonceSize()], rest[gcm.NonceSize():]
 	plain, err := gcm.Open(nil, nonce, sealed, nil)
 	if err != nil {
-		return nil, errors.New("webhook state file could not be decrypted")
+		return nil, errStateDecryptFailed
 	}
 	return plain, nil
 }
@@ -449,6 +479,8 @@ func validateStateKey(key string) error {
 
 // OpenStoreFromEnv opens the durable encrypted file store used by the running service.
 // Production also refuses to start without WEBHOOK_STATE_PATH.
+// WEBHOOK_STATE_KEY_PREVIOUS may decrypt an existing snapshot during key rotation.
+// New writes always use the current key.
 func OpenStoreFromEnv(getenv func(string) string) (Store, error) {
 	path := getenv("WEBHOOK_STATE_PATH")
 	if path == "" {
@@ -461,5 +493,13 @@ func OpenStoreFromEnv(getenv func(string) string) (Store, error) {
 	if err := validateStateKey(key); err != nil {
 		return nil, err
 	}
-	return OpenEncryptedFileStore(path, []byte(key))
+	previous := strings.TrimSpace(getenv("WEBHOOK_STATE_KEY_PREVIOUS"))
+	var previousKey []byte
+	if previous != "" {
+		if err := validateStateKey(previous); err != nil {
+			return nil, ErrStateKeyPreviousInvalid
+		}
+		previousKey = []byte(previous)
+	}
+	return openEncryptedFileStore(path, []byte(key), previousKey)
 }

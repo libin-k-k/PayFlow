@@ -289,6 +289,22 @@ func TestStoreRequiresStateKey(t *testing.T) {
 	}
 }
 
+func TestStoreRejectsWeakPreviousKey(t *testing.T) {
+	_, err := delivery.OpenStoreFromEnv(func(name string) string {
+		switch name {
+		case "WEBHOOK_STATE_KEY":
+			return "webhook_state_key_for_tests_0123456789"
+		case "WEBHOOK_STATE_KEY_PREVIOUS":
+			return "change-me-run-openssl-rand-hex-32"
+		default:
+			return ""
+		}
+	})
+	if err == nil {
+		t.Fatal("placeholder WEBHOOK_STATE_KEY_PREVIOUS must be refused")
+	}
+}
+
 func TestAcceptRejectsUnsafeTargetBeforeClaim(t *testing.T) {
 	engine := delivery.NewEngine(delivery.EngineConfig{})
 	closeEngine(t, engine)

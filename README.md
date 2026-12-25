@@ -311,7 +311,7 @@ Key environment variables in `.env`:
 | Operator seed | `PAYFLOW_SUPER_ADMIN_PASSWORD` (required when `APP_ENV=production`) |
 | CORS | `CORS_ALLOWED_ORIGINS` (exact origins, comma-separated, no wildcards; used by the Laravel API and the Go services) |
 | Webhook targets | `APP_ENV`, `WEBHOOK_ALLOW_HTTP_TARGETS`, `WEBHOOK_ALLOW_PRIVATE_TARGETS` (dev and test only) |
-| Webhook state | `WEBHOOK_STATE_PATH` (required when `APP_ENV=production`; local default `data/webhook-state.json`), `WEBHOOK_STATE_KEY` (required, at least 32 bytes; encrypts the state file) |
+| Webhook state | `WEBHOOK_STATE_PATH` (required when `APP_ENV=production`; local default `data/webhook-state.json`), `WEBHOOK_STATE_KEY` (required, at least 32 bytes; encrypts the state file), `WEBHOOK_STATE_KEY_PREVIOUS` (optional; decrypts an existing snapshot during rotation) |
 | Outbox dispatcher | `OUTBOX_BATCH_SIZE`, `OUTBOX_MAX_ATTEMPTS`, `OUTBOX_LEASE_SECONDS`, `OUTBOX_BASE_BACKOFF_SECONDS`, `OUTBOX_MAX_BACKOFF_SECONDS` |
 | Risk engine | `RISK_FINGERPRINT_SECRET` (required, at least 32 bytes), `RISK_FINGERPRINT_SECRET_PREVIOUS` (optional rotation), `RISK_VELOCITY_LIMIT`, `RISK_VELOCITY_WINDOW`, `RISK_DUPLICATE_WINDOW`, `RISK_MAX_IP_ENTRIES`, `RISK_MAX_FINGERPRINT_ENTRIES` |
 | Frontend | `VITE_API_BASE_URL` |
