@@ -1,0 +1,160 @@
+# PayFlow - Open-Source Payment Infrastructure & Orchestration Platform
+
+PayFlow is an open-source payment gateway and orchestration simulation platform built with **Laravel**, **Go**, **React**, **Tailwind CSS**, **MySQL**, and **Redis**. It is designed as a hands-on engineering project to model how modern payment aggregators handle payment lifecycles, provider routing, double-entry accounting, refunds, settlements, webhooks, reconciliation, and risk checks.
+
+> **Note:** PayFlow runs with simulated payment providers only. It does not collect, hold, or transfer real money, and it does not store real card credentials.
+
+## Why This Architecture
+
+Payment systems have two very different workloads:
+
+- **Financial domain and business rules** (orders, merchant accounts, double-entry ledgers, refunds, settlements, disputes, audit trails) live in **Laravel** with **MySQL** as the single financial source of truth.
+- **High-concurrency processing workloads** (provider routing, circuit breakers, webhook delivery retries, and risk evaluation) run as independent **Go** services.
+- **Merchant and operations dashboards** run as two separate **React + TypeScript + Tailwind CSS** apps.
+
+No Go service writes directly to Laravel-owned financial tables. Services talk over authenticated internal APIs and event contracts.
+
+## Services and Ports
+
+| Service | Stack | Path | Local Port |
+|---|---|---|---|
+| Financial Core API | Laravel (PHP 8.3+) + Nginx | `apps/backend/laravel-core` | `8000` |
+| Payment Orchestrator | Go | `apps/services/payment-orchestrator` | `8081` |
+| Webhook Engine | Go | `apps/services/webhook-engine` | `8082` |
+| Risk Engine | Go | `apps/services/risk-engine` | `8083` |
+| Merchant Panel | React + Vite + Tailwind CSS | `apps/merchant-panel` | `5173` |
+| Control Admin Panel | React + Vite + Tailwind CSS | `apps/control-panel` | `5174` |
+| Primary Database | MySQL 8.4 | `infrastructure/mysql` | `3306` |
+| Cache & Queue | Redis 7 | `infrastructure/redis` | `6379` |
+
+## Repository Layout
+
+```text
+payflow/
+├── apps/
+│   ├── backend/laravel-core/           # Modular Laravel financial core
+│   ├── services/
+│   │   ├── payment-orchestrator/       # Provider routing, timeouts, circuit breakers
+│   │   ├── webhook-engine/             # HMAC signing, retries, dead-letter queue
+│   │   └── risk-engine/                # Velocity and risk rule evaluation
+│   ├── merchant-panel/                 # Merchant dashboard (React + Tailwind CSS)
+│   └── control-panel/                  # Internal admin console (React + Tailwind CSS)
+├── packages/                           # Shared API contracts, types, and SDKs
+├── infrastructure/                     # Docker, Nginx, MySQL, Redis, monitoring configs
+├── docs/                               # Architecture docs and ADRs
+├── tests/                              # Integration, contract, load, and e2e tests
+├── docker-compose.yml
+└── Makefile
+```
+
+## Core Engineering Principles
+
+- **MySQL is the source of truth:** Redis is used for caching, rate limiting, and queues, never as authoritative financial storage.
+- **Integer minor units for money:** Amounts are stored as integers (for example, `100.50` is stored as `10050`), never floating-point numbers.
+- **Double-entry ledger:** Every posted journal transaction balances debits and credits. Posted entries are immutable; corrections use reversal entries.
+- **Idempotent APIs:** Payment creation uses `Idempotency-Key` enforced by database uniqueness constraints and payload hashes.
+- **Safe timeout handling:** A provider timeout never assumes payment failure. Attempts move to `UNKNOWN` or `PENDING` and recover through provider status inquiry.
+- **Multi-tenant isolation:** Tenant identity is derived from authenticated credentials, never from frontend-supplied IDs.
+
+## Getting Started
+
+### Prerequisites
+
+- PHP 8.3+ and Composer
+- Go 1.24+
+- Node.js 22+ and npm
+- MySQL 8+ and Redis 7+ (or Docker with Docker Compose)
+
+### 1. Configure Environment Variables
+
+Copy the example environment file and set your local database and service values:
+
+```bash
+cp .env.example .env
+```
+
+Key variables in `.env`:
+
+- `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
+- `REDIS_HOST`, `REDIS_PORT`
+- `PAYMENT_ORCHESTRATOR_PORT`, `WEBHOOK_ENGINE_PORT`, `RISK_ENGINE_PORT`
+- `VITE_API_BASE_URL`
+
+Also configure `apps/backend/laravel-core/.env` with your local MySQL credentials when running Laravel outside Docker.
+
+### 2. Run with Docker Compose
+
+```bash
+make up
+```
+
+To stop all containers:
+
+```bash
+make down
+```
+
+### 3. Run Locally (Without Docker)
+
+**Laravel Core:**
+
+```bash
+cd apps/backend/laravel-core
+composer install
+php artisan migrate
+php artisan serve --port=8000
+```
+
+**Go Services (run each in its own terminal):**
+
+```bash
+cd apps/services/payment-orchestrator && go run ./cmd/server
+cd apps/services/webhook-engine && go run ./cmd/server
+cd apps/services/risk-engine && go run ./cmd/server
+```
+
+**React Panels:**
+
+```bash
+cd apps/merchant-panel && npm install && npm run dev
+cd apps/control-panel && npm install && npm run dev
+```
+
+## Available Endpoints (Current)
+
+- `GET http://localhost:8000/api/v1/health` - Laravel Core health check
+- `GET http://localhost:8081/health` - Payment Orchestrator health check
+- `GET http://localhost:8082/health` - Webhook Engine health check
+- `GET http://localhost:8083/health` - Risk Engine health check
+- `POST http://localhost:8083/v1/evaluate` - Risk Engine evaluation stub
+
+## Testing and Builds
+
+Run all backend tests (Laravel PHPUnit + all 3 Go services):
+
+```bash
+make test
+```
+
+Build all Go services:
+
+```bash
+make build-go
+```
+
+Build both React panels:
+
+```bash
+make build-frontend
+```
+
+## Roadmap
+
+1. **Phase 1:** Monorepo setup, Docker stack, MySQL foundation, authentication, merchant module.
+2. **Phase 2:** Orders, payments, payment state machine, DB-backed idempotency, OpenAPI docs.
+3. **Phase 3:** Go Payment Orchestrator, provider simulators, routing rules, timeouts, circuit breakers.
+4. **Phase 4:** Double-entry ledger, platform fees, merchant balances, refund engine.
+5. **Phase 5:** Transactional outbox, Go Webhook Engine, retry scheduler, dead-letter queue.
+6. **Phase 6:** Settlement batches, simulated payouts, automated reconciliation.
+7. **Phase 7:** Go Risk Engine, dispute workflows, RBAC, audit logs.
+8. **Phase 8:** Prometheus, Grafana, load testing, failure injection testing.

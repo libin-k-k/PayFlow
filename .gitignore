@@ -1,0 +1,49 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+.env.backup
+.env.production
+
+# Cursor AI files
+.cursor/
+.cursorignore
+.cursorrules
+
+# Dependencies
+node_modules/
+vendor/
+
+# Laravel
+apps/backend/laravel-core/public/build/
+apps/backend/laravel-core/public/hot
+apps/backend/laravel-core/public/storage
+apps/backend/laravel-core/storage/*.key
+apps/backend/laravel-core/database/*.sqlite
+apps/backend/laravel-core/database/*.sqlite-*
+apps/backend/laravel-core/.phpunit.result.cache
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+
+# React / Vite / TypeScript
+dist/
+build/
+*.tsbuildinfo
+.vite/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*.log

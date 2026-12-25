@@ -1,0 +1,103 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-payflow}
+      MYSQL_USER: ${DB_USERNAME:-payflow}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  laravel-core:
+    build:
+      context: ./apps/backend/laravel-core
+    env_file:
+      - .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - ./apps/backend/laravel-core/public:/var/www/html/public:ro
+      - ./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - laravel-core
+
+  payment-orchestrator:
+    build:
+      context: ./apps/services/payment-orchestrator
+    environment:
+      PORT: 8081
+    ports:
+      - "8081:8081"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  webhook-engine:
+    build:
+      context: ./apps/services/webhook-engine
+    environment:
+      PORT: 8082
+    ports:
+      - "8082:8082"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  risk-engine:
+    build:
+      context: ./apps/services/risk-engine
+    environment:
+      PORT: 8083
+    ports:
+      - "8083:8083"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  merchant-panel:
+    build:
+      context: ./apps/merchant-panel
+    ports:
+      - "5173:80"
+    depends_on:
+      - nginx
+
+  control-panel:
+    build:
+      context: ./apps/control-panel
+    ports:
+      - "5174:80"
+    depends_on:
+      - nginx
+
+volumes:
+  mysql_data:
+  redis_data:
