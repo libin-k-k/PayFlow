@@ -101,9 +101,16 @@ make down
 ```bash
 cd apps/backend/laravel-core
 composer install
-php artisan migrate
+php artisan passport:keys
+php artisan migrate --seed
 php artisan serve --port=8000
 ```
+
+Running `php artisan migrate --seed` (or `php artisan db:seed`) creates the Laravel Passport personal access client, seeds RBAC roles and permissions (via `spatie/laravel-permission` on the Passport `api` guard), seeds the `super_admin` user (with `Gate::before` bypassing all permission checks), and creates two demo merchants with sample orders, payments, settlements, and API keys:
+
+- **Platform Super Admin:** `superadmin@payflow.test` / `PayFlow@2026` (`super_admin` role, bypasses all permissions via `Gate::before`)
+- **Acme Commerce Pvt Ltd:** `merchant@acme.test` / `PayFlow@2026`
+- **Nova Digital Retail:** `merchant@nova.test` / `PayFlow@2026`
 
 **Go Services (run each in its own terminal):**
 
@@ -123,6 +130,15 @@ cd apps/control-panel && npm install && npm run dev
 ## Available Endpoints (Current)
 
 - `GET http://localhost:8000/api/v1/health` - Laravel Core health check
+- `POST http://localhost:8000/api/v1/auth/login` - Merchant session login
+- `GET http://localhost:8000/api/v1/auth/me` - Current authenticated merchant session
+- `POST http://localhost:8000/api/v1/auth/logout` - Revoke current merchant session
+- `GET http://localhost:8000/api/v1/merchant/dashboard` - Merchant KPI summary and recent payments
+- `GET http://localhost:8000/api/v1/merchant/payments` - Tenant-scoped payments list (`?status=CAPTURED`)
+- `GET http://localhost:8000/api/v1/merchant/orders` - Tenant-scoped orders list
+- `GET http://localhost:8000/api/v1/merchant/settlements` - Tenant-scoped settlement batches
+- `GET http://localhost:8000/api/v1/merchant/api-keys` - Tenant-scoped API key metadata
+- `POST http://localhost:8000/api/v1/merchant/api-keys/{id}/revoke` - Revoke a merchant API key
 - `GET http://localhost:8081/health` - Payment Orchestrator health check
 - `GET http://localhost:8082/health` - Webhook Engine health check
 - `GET http://localhost:8083/health` - Risk Engine health check
@@ -147,6 +163,16 @@ Build both React panels:
 ```bash
 make build-frontend
 ```
+
+## Continuous Integration (GitHub Actions)
+
+Every push and pull request runs `.github/workflows/ci.yml` with five jobs:
+
+- **hygiene:** Verifies no `.env` files are tracked in git and validates `docker-compose.yml`.
+- **laravel-core:** Boots MySQL 8.4 and Redis 7 service containers, runs `composer validate`, Laravel Pint style checks, database migrations, and PHPUnit.
+- **go-services:** Runs `gofmt`, `go vet`, `go test -race`, and `go build` across `payment-orchestrator`, `webhook-engine`, and `risk-engine`.
+- **react-panels:** Runs `oxlint` and `tsc -b && vite build` for both `merchant-panel` and `control-panel`.
+- **docker-build:** Validates Docker builds for all six services after tests pass.
 
 ## Roadmap
 
